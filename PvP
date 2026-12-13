@@ -1,4 +1,4 @@
---[[ CHRIS AUTO BOUNTY | Single-file script for your modded Blox Fruits copy
+--[[ SHAWARMA PVP | Single-file script for your modded Blox Fruits copy
      CONFIG names can differ in a modded copy. Adjust the CONFIG block if something doesn't fire. ]]
 
 -- ===================== CONFIG =====================
@@ -22,7 +22,10 @@ local CFG = {
     SafeYPad        = 60,
     SoruKey         = "Q",
     SoruCooldown    = 3,
-    BubbleImage     = "",   -- optional: paste your own picture here, e.g. "rbxassetid://123456789" (empty = built-in crosshair icon)
+    -- Paste your logo's Roblox asset id here once you've uploaded it (Studio > Asset Manager, or roblox.com/create).
+    -- A picture pasted into this chat is not a Roblox asset, so it can't be used directly - this field is how you plug it in.
+    -- Example: "rbxassetid://123456789". Leave blank to use the built-in animated shawarma icon instead.
+    BubbleImage     = "",
     ClickSound      = "rbxassetid://6895079853",
     HoverSound      = "rbxassetid://6026984224",
     LevelPath       = {"Data","Level"},
@@ -56,7 +59,7 @@ local LP       = Players.LocalPlayer
 local Cam      = workspace.CurrentCamera
 
 local UIParent = (gethui and gethui()) or game:GetService("CoreGui")
-if UIParent:FindFirstChild("ChrisAutoBounty") then UIParent.ChrisAutoBounty:Destroy() end
+if UIParent:FindFirstChild("ShawarmaPvP") then UIParent.ShawarmaPvP:Destroy() end
 
 local CATS = {
     {name="Melee", tip="Melee",      keys={"Z","X","C"}},
@@ -95,7 +98,9 @@ local MACRO = {
     extras = {soru={on=false,pos=0}, v3={on=false,pos=3}, v4={on=false,pos=3}},
 }
 
-local Cyan, Dark, Mid = Color3.fromRGB(0,229,255), Color3.fromRGB(7,16,26), Color3.fromRGB(14,30,46)
+-- ---- SHAWARMA PVP theme: yellow / gold ----
+local Cyan, Dark, Mid = Color3.fromRGB(255,196,0), Color3.fromRGB(26,18,4), Color3.fromRGB(48,34,8)
+local Accent1, Accent2 = Color3.fromRGB(255,255,255), Color3.fromRGB(255,120,20) -- sauce white / grill orange
 
 -- ---------- helpers ----------
 local function path(root, str) local o = root for p in string.gmatch(str,"[^%.]+") do o = o and o:FindFirstChild(p) end return o end
@@ -634,7 +639,7 @@ do
     local espObjs = {}
     local function makeESP(plr)
         local bb = Instance.new("BillboardGui")
-        bb.Name="ChrisESP" bb.AlwaysOnTop=true bb.Size=UDim2.fromOffset(170,18) bb.StudsOffset=Vector3.new(0,5.2,0)
+        bb.Name="ShawarmaESP" bb.AlwaysOnTop=true bb.Size=UDim2.fromOffset(170,18) bb.StudsOffset=Vector3.new(0,5.2,0)
         local l = Instance.new("TextLabel", bb)
         l.BackgroundTransparency=1 l.Size=UDim2.fromScale(1,1) l.Font=Enum.Font.GothamBold l.TextSize=12
         l.TextColor3=Cyan l.TextStrokeTransparency=0.4
@@ -677,7 +682,7 @@ end
 
 -- ===================== UI BASE =====================
 local gui = Instance.new("ScreenGui")
-gui.Name="ChrisAutoBounty" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.IgnoreGuiInset=true
+gui.Name="ShawarmaPvP" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.IgnoreGuiInset=true
 gui.Parent = UIParent
 
 local function sfx(id, vol)
@@ -928,7 +933,7 @@ do
     local fovC = Instance.new("Frame", gui)
     fovC.AnchorPoint=Vector2.new(0.5,0.5) fovC.BackgroundTransparency=1 fovC.Visible=false fovC.ZIndex=1
     local fcc = Instance.new("UICorner", fovC) fcc.CornerRadius = UDim.new(0.5,0)
-    stroke(fovC,1,Color3.fromRGB(0,160,190))
+    stroke(fovC,1,Color3.fromRGB(180,130,10))
 
     local lockBtn = Instance.new("TextButton", gui)
     lockBtn.Size=UDim2.fromOffset(58,58) lockBtn.Position=UDim2.new(1,-84,0.5,-29) lockBtn.BackgroundColor3=Mid
@@ -938,7 +943,7 @@ do
     local lockStroke = stroke(lockBtn,2,Cyan)
 
     local swapBtn = Instance.new("TextButton", gui)
-    swapBtn.Size=UDim2.fromOffset(58,30) swapBtn.Position=UDim2.new(1,-84,0.5,36) swapBtn.BackgroundColor3=Color3.fromRGB(0,70,95)
+    swapBtn.Size=UDim2.fromOffset(58,30) swapBtn.Position=UDim2.new(1,-84,0.5,36) swapBtn.BackgroundColor3=Color3.fromRGB(90,60,6)
     swapBtn.Text="SWAP" swapBtn.TextColor3=Cyan swapBtn.Font=Enum.Font.GothamBlack swapBtn.TextSize=12 swapBtn.AutoButtonColor=false
     swapBtn.ZIndex=20 swapBtn.Visible=false swapBtn.Active=true corner(swapBtn,15) stroke(swapBtn,2,Cyan)
 
@@ -1059,7 +1064,6 @@ do
         end
     end)
 end
-
 -- target picker (10x per second)
 task.spawn(function()
     while task.wait(0.1) do
@@ -1426,14 +1430,28 @@ do
 end
 addDrag(main)
 
-do -- glowing border + gradient
+do -- glowing border + gradient (warm gold pulse)
     local ms = stroke(main,2)
     local grad = Instance.new("UIGradient",main)
-    grad.Color=ColorSequence.new(Color3.fromRGB(10,26,40), Color3.fromRGB(4,10,18)) grad.Rotation=90
+    grad.Color=ColorSequence.new(Color3.fromRGB(42,28,6), Color3.fromRGB(10,6,2)) grad.Rotation=90
     task.spawn(function()
         while main.Parent do
-            tw(ms,1.2,{Color=Color3.fromRGB(0,120,255)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
-            tw(ms,1.2,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+            tw(ms,1.1,{Color=Accent2},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+            tw(ms,1.1,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+        end
+    end)
+end
+
+-- a soft shimmer sweep across the top bar for extra flair
+local function addShimmer(parent, h)
+    local sh = Instance.new("Frame", parent)
+    sh.Size=UDim2.new(0,70,1,0) sh.BackgroundColor3=Color3.new(1,1,1) sh.BackgroundTransparency=0.82
+    sh.ZIndex=parent.ZIndex+1 sh.Rotation=18 sh.BorderSizePixel=0
+    task.spawn(function()
+        while parent.Parent do
+            sh.Position = UDim2.new(-0.3,0,0,0)
+            tw(sh,2.4,{Position=UDim2.new(1.3,0,0,0)},Enum.EasingStyle.Sine).Completed:Wait()
+            task.wait(1.4)
         end
     end)
 end
@@ -1443,36 +1461,46 @@ body.Name="Body" body.Position=UDim2.fromOffset(0,TOP) body.Size=UDim2.new(1,0,1
 body.BackgroundTransparency=1 body.ClipsDescendants=true body.ZIndex=5 body.Active=true
 addDrag(body)
 
-for i=1,8 do
-    local p=Instance.new("Frame",body) p.Size=UDim2.fromOffset(3,3) p.BackgroundColor3=Cyan p.BackgroundTransparency=0.6 p.BorderSizePixel=0 p.ZIndex=5 corner(p,2)
+-- floating sparkle particles (gold)
+for i=1,10 do
+    local p=Instance.new("Frame",body) p.Size=UDim2.fromOffset(3,3) p.BackgroundColor3=Cyan p.BackgroundTransparency=0.5 p.BorderSizePixel=0 p.ZIndex=5 corner(p,2)
     task.spawn(function()
         while main.Parent do
             p.Position=UDim2.new(math.random(),0,1.05,0)
-            local t=math.random(40,90)/10
+            local t=math.random(35,80)/10
             tw(p,t,{Position=UDim2.new(math.random(),0,-0.05,0),BackgroundTransparency=1},Enum.EasingStyle.Linear).Completed:Wait()
-            p.BackgroundTransparency=0.6
+            p.BackgroundTransparency=0.5
+            p.Size = UDim2.fromOffset(math.random(2,5), math.random(2,5))
         end
     end)
 end
 
 local topBar = Instance.new("Frame",main)
-topBar.Size=UDim2.new(1,0,0,TOP) topBar.BackgroundColor3=Color3.fromRGB(10,22,34) topBar.BorderSizePixel=0 topBar.ZIndex=10 topBar.Active=true
+topBar.Size=UDim2.new(1,0,0,TOP) topBar.BackgroundColor3=Color3.fromRGB(42,28,4) topBar.BorderSizePixel=0 topBar.ZIndex=10 topBar.ClipsDescendants=true topBar.Active=true
 addDrag(topBar)
+addShimmer(topBar, TOP)
 
 local subT = Instance.new("TextLabel",topBar)
 subT.Size=UDim2.new(1,-130,0,14) subT.Position=UDim2.fromOffset(12,26) subT.BackgroundTransparency=1
-subT.Text="Chris Bounty Hunt  •  idle" subT.Font=Enum.Font.Gotham subT.TextSize=10 subT.TextColor3=Color3.fromRGB(120,200,220)
+subT.Text="Shawarma PvP  •  idle" subT.Font=Enum.Font.Gotham subT.TextSize=10 subT.TextColor3=Color3.fromRGB(255,224,150)
 subT.TextXAlignment=Enum.TextXAlignment.Left subT.ZIndex=11 subT.TextTruncate=Enum.TextTruncate.AtEnd
 addDrag(subT)
 
 do -- title
     local title = Instance.new("TextLabel",topBar)
     title.Size=UDim2.new(1,-130,0,24) title.Position=UDim2.fromOffset(12,3) title.BackgroundTransparency=1
-    title.Text="CHRIS AUTO BOUNTY" title.Font=Enum.Font.GothamBlack title.TextSize=18 title.TextXAlignment=Enum.TextXAlignment.Left
+    title.Text="SHAWARMA PVP" title.Font=Enum.Font.GothamBlack title.TextSize=18 title.TextXAlignment=Enum.TextXAlignment.Left
     title.TextColor3=Color3.new(1,1,1) title.ZIndex=11
     addDrag(title)
-    local tg = Instance.new("UIGradient",title) tg.Color=ColorSequence.new(Cyan,Color3.fromRGB(0,110,255),Cyan)
-    task.spawn(function() while main.Parent do tg.Offset=Vector2.new(-1,0) tw(tg,2.5,{Offset=Vector2.new(1,0)},Enum.EasingStyle.Linear).Completed:Wait() end end)
+    local tg = Instance.new("UIGradient",title) tg.Color=ColorSequence.new(Cyan,Accent1,Accent2,Cyan)
+    task.spawn(function() while main.Parent do tg.Offset=Vector2.new(-1,0) tw(tg,2.2,{Offset=Vector2.new(1,0)},Enum.EasingStyle.Linear).Completed:Wait() end end)
+    -- gentle title bounce
+    task.spawn(function()
+        while main.Parent do
+            tw(title,0.6,{Position=UDim2.fromOffset(12,1)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+            tw(title,0.6,{Position=UDim2.fromOffset(12,4)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+        end
+    end)
 end
 
 local function topBtn(txt,xoff)
@@ -1486,11 +1514,11 @@ local closeB, miniB, skipB = topBtn("X",-34), topBtn("-",-64), topBtn(">>",-94)
 
 do -- bottom bar
     local botBar = Instance.new("Frame",body)
-    botBar.Size=UDim2.new(1,0,0,20) botBar.Position=UDim2.new(0,0,1,-20) botBar.BackgroundColor3=Color3.fromRGB(10,22,34) botBar.BorderSizePixel=0 botBar.ZIndex=6 botBar.Active=true
+    botBar.Size=UDim2.new(1,0,0,20) botBar.Position=UDim2.new(0,0,1,-20) botBar.BackgroundColor3=Color3.fromRGB(42,28,4) botBar.BorderSizePixel=0 botBar.ZIndex=6 botBar.Active=true
     addDrag(botBar)
     local grip = Instance.new("TextLabel",botBar)
     grip.Size=UDim2.fromScale(1,1) grip.BackgroundTransparency=1 grip.Text=":::: drag ::::" grip.ZIndex=7
-    grip.Font=Enum.Font.Gotham grip.TextSize=10 grip.TextColor3=Color3.fromRGB(80,160,185)
+    grip.Font=Enum.Font.Gotham grip.TextSize=10 grip.TextColor3=Color3.fromRGB(255,224,150)
     addDrag(grip)
 end
 
@@ -1540,19 +1568,19 @@ end
 -- ---------- row builders ----------
 local function toggle(page, label, key, cb)
     local row=Instance.new("TextButton",P(page)) row.Size=UDim2.new(1,-8,0,34) row.BackgroundColor3=Mid row.Text="" row.AutoButtonColor=false row.LayoutOrder=nextOrder() row.ZIndex=7
-    corner(row,9) local st=stroke(row,1,Color3.fromRGB(20,70,90))
+    corner(row,9) local st=stroke(row,1,Color3.fromRGB(90,64,10))
     local l=Instance.new("TextLabel",row) l.Size=UDim2.new(1,-62,1,0) l.Position=UDim2.fromOffset(10,0) l.BackgroundTransparency=1 l.Text=label l.ZIndex=8
     l.Font=Enum.Font.GothamMedium l.TextSize=12 l.TextColor3=Color3.new(1,1,1) l.TextXAlignment=Enum.TextXAlignment.Left l.TextWrapped=true
-    local track=Instance.new("Frame",row) track.Size=UDim2.fromOffset(40,20) track.Position=UDim2.new(1,-50,0.5,-10) track.BackgroundColor3=Color3.fromRGB(30,45,60) track.ZIndex=8 corner(track,10)
+    local track=Instance.new("Frame",row) track.Size=UDim2.fromOffset(40,20) track.Position=UDim2.new(1,-50,0.5,-10) track.BackgroundColor3=Color3.fromRGB(60,42,10) track.ZIndex=8 corner(track,10)
     local knob=Instance.new("Frame",track) knob.Size=UDim2.fromOffset(16,16) knob.Position=UDim2.fromOffset(2,2) knob.BackgroundColor3=Color3.new(1,1,1) knob.ZIndex=9 corner(knob,8)
     local function render(on)
-        tw(track,0.25,{BackgroundColor3=on and Cyan or Color3.fromRGB(30,45,60)})
+        tw(track,0.25,{BackgroundColor3=on and Cyan or Color3.fromRGB(60,42,10)})
         tw(knob,0.3,{Position=on and UDim2.fromOffset(22,2) or UDim2.fromOffset(2,2)},Enum.EasingStyle.Back)
-        tw(st,0.25,{Color=on and Cyan or Color3.fromRGB(20,70,90)})
+        tw(st,0.25,{Color=on and Cyan or Color3.fromRGB(90,64,10)})
     end
     render(S[key])
     R[key] = render
-    row.MouseEnter:Connect(function() sfx(CFG.HoverSound,0.2) tw(row,0.15,{BackgroundColor3=Color3.fromRGB(20,44,64)}) end)
+    row.MouseEnter:Connect(function() sfx(CFG.HoverSound,0.2) tw(row,0.15,{BackgroundColor3=Color3.fromRGB(64,46,10)}) end)
     row.MouseLeave:Connect(function() tw(row,0.15,{BackgroundColor3=Mid}) end)
     row.MouseButton1Click:Connect(function()
         S[key]=not S[key] sfx(CFG.ClickSound) render(S[key])
@@ -1562,11 +1590,11 @@ local function toggle(page, label, key, cb)
 end
 
 local function actionRow(page, label, cb)
-    local row=Instance.new("TextButton",P(page)) row.Size=UDim2.new(1,-8,0,34) row.BackgroundColor3=Color3.fromRGB(0,90,120) row.Text=label row.ZIndex=7
+    local row=Instance.new("TextButton",P(page)) row.Size=UDim2.new(1,-8,0,34) row.BackgroundColor3=Color3.fromRGB(120,80,6) row.Text=label row.ZIndex=7
     row.TextColor3=Color3.new(1,1,1) row.Font=Enum.Font.GothamBold row.TextSize=12 row.AutoButtonColor=false row.LayoutOrder=nextOrder()
     corner(row,9) stroke(row,1,Cyan)
-    row.MouseEnter:Connect(function() sfx(CFG.HoverSound,0.2) tw(row,0.15,{BackgroundColor3=Color3.fromRGB(0,130,170)}) end)
-    row.MouseLeave:Connect(function() tw(row,0.15,{BackgroundColor3=Color3.fromRGB(0,90,120)}) end)
+    row.MouseEnter:Connect(function() sfx(CFG.HoverSound,0.2) tw(row,0.15,{BackgroundColor3=Color3.fromRGB(160,108,10)}) end)
+    row.MouseLeave:Connect(function() tw(row,0.15,{BackgroundColor3=Color3.fromRGB(120,80,6)}) end)
     row.MouseButton1Click:Connect(function()
         sfx(CFG.ClickSound)
         tw(row,0.08,{Size=UDim2.new(1,-16,0,31)}).Completed:Connect(function() tw(row,0.2,{Size=UDim2.new(1,-8,0,34)},Enum.EasingStyle.Back) end)
@@ -1577,9 +1605,9 @@ end
 
 local function infoRow(page, h)
     local row=Instance.new("Frame",P(page)) row.Size=UDim2.new(1,-8,0,h or 34) row.BackgroundColor3=Mid row.LayoutOrder=nextOrder() row.ZIndex=7
-    corner(row,9) stroke(row,1,Color3.fromRGB(20,70,90))
+    corner(row,9) stroke(row,1,Color3.fromRGB(90,64,10))
     local l=Instance.new("TextLabel",row) l.Size=UDim2.new(1,-16,1,0) l.Position=UDim2.fromOffset(8,0) l.BackgroundTransparency=1 l.ZIndex=8
-    l.Font=Enum.Font.Gotham l.TextSize=11 l.TextColor3=Color3.fromRGB(150,220,235) l.TextXAlignment=Enum.TextXAlignment.Left l.TextWrapped=true l.Text=""
+    l.Font=Enum.Font.Gotham l.TextSize=11 l.TextColor3=Color3.fromRGB(255,224,150) l.TextXAlignment=Enum.TextXAlignment.Left l.TextWrapped=true l.Text=""
     l.TextYAlignment=Enum.TextYAlignment.Center
     return l
 end
@@ -1587,7 +1615,7 @@ end
 local stepRenders = {}
 local function stepper(page, label, key, minV, maxV, step, suffix)
     local row=Instance.new("Frame",P(page)) row.Size=UDim2.new(1,-8,0,38) row.BackgroundColor3=Mid row.LayoutOrder=nextOrder() row.ZIndex=7
-    corner(row,9) stroke(row,1,Color3.fromRGB(20,70,90))
+    corner(row,9) stroke(row,1,Color3.fromRGB(90,64,10))
     local l=Instance.new("TextLabel",row) l.Size=UDim2.new(1,-130,1,0) l.Position=UDim2.fromOffset(10,0) l.BackgroundTransparency=1 l.Text=label l.ZIndex=8
     l.Font=Enum.Font.GothamMedium l.TextSize=12 l.TextColor3=Color3.new(1,1,1) l.TextXAlignment=Enum.TextXAlignment.Left l.TextWrapped=true
     local val=Instance.new("TextLabel",row) val.Size=UDim2.fromOffset(54,26) val.Position=UDim2.new(1,-90,0.5,-13) val.BackgroundTransparency=1 val.ZIndex=8
@@ -1610,7 +1638,7 @@ end
 
 local function selector(page, label, key, options, cb)
     local row=Instance.new("Frame",P(page)) row.Size=UDim2.new(1,-8,0,60) row.BackgroundColor3=Mid row.LayoutOrder=nextOrder() row.ZIndex=7
-    corner(row,9) stroke(row,1,Color3.fromRGB(20,70,90))
+    corner(row,9) stroke(row,1,Color3.fromRGB(90,64,10))
     local l=Instance.new("TextLabel",row) l.Size=UDim2.new(1,-16,0,18) l.Position=UDim2.fromOffset(8,4) l.BackgroundTransparency=1 l.Text=label l.ZIndex=8
     l.Font=Enum.Font.GothamMedium l.TextSize=12 l.TextColor3=Color3.new(1,1,1) l.TextXAlignment=Enum.TextXAlignment.Left
     local btns = {}
@@ -1639,13 +1667,13 @@ end
 
 local function inputRow(page, placeholder, btnText, cb)
     local row=Instance.new("Frame",P(page)) row.Size=UDim2.new(1,-8,0,38) row.BackgroundColor3=Mid row.LayoutOrder=nextOrder() row.ZIndex=7
-    corner(row,9) stroke(row,1,Color3.fromRGB(20,70,90))
+    corner(row,9) stroke(row,1,Color3.fromRGB(90,64,10))
     local box=Instance.new("TextBox",row) box.Size=UDim2.new(1,-92,0,26) box.Position=UDim2.fromOffset(8,6) box.ZIndex=8
     box.BackgroundColor3=Dark box.PlaceholderText=placeholder box.Text="" box.ClearTextOnFocus=false
-    box.Font=Enum.Font.Gotham box.TextSize=12 box.TextColor3=Color3.new(1,1,1) box.PlaceholderColor3=Color3.fromRGB(100,140,155)
-    box.TextXAlignment=Enum.TextXAlignment.Left corner(box,7) stroke(box,1,Color3.fromRGB(20,70,90))
+    box.Font=Enum.Font.Gotham box.TextSize=12 box.TextColor3=Color3.new(1,1,1) box.PlaceholderColor3=Color3.fromRGB(150,120,60)
+    box.TextXAlignment=Enum.TextXAlignment.Left corner(box,7) stroke(box,1,Color3.fromRGB(90,64,10))
     local b=Instance.new("TextButton",row) b.Size=UDim2.fromOffset(68,26) b.Position=UDim2.new(1,-76,0,6) b.ZIndex=8
-    b.BackgroundColor3=Color3.fromRGB(0,90,120) b.Text=btnText b.TextColor3=Color3.new(1,1,1) b.Font=Enum.Font.GothamBold b.TextSize=12 b.AutoButtonColor=false
+    b.BackgroundColor3=Color3.fromRGB(120,80,6) b.Text=btnText b.TextColor3=Color3.new(1,1,1) b.Font=Enum.Font.GothamBold b.TextSize=12 b.AutoButtonColor=false
     corner(b,7) stroke(b,1,Cyan)
     local function submit()
         local t = box.Text:match("^%s*(.-)%s*$")
@@ -1659,7 +1687,7 @@ local LIVE = {}   -- labels updated by the live-text loop
 local function clearAim() aim.locked=false aim.target=nil aim.part=nil aim.sPos=nil end
 
 -- ---------- MAIN ----------
-toggle("MAIN","Auto Bounty (Chris Bounty Hunt)","AutoBounty")
+toggle("MAIN","Auto Bounty (Shawarma Hunt)","AutoBounty")
 actionRow("MAIN","SKIP CURRENT TARGET  >>",skipTarget)
 toggle("MAIN","Fast Attack (works alone)","FastAttack")
 stepper("MAIN","Fast Attack speed (swings per second)","AttackSpeed",5,60,5,"/s")
@@ -1732,18 +1760,18 @@ do
     for _,cat in ipairs(CATS) do
         local c = S.Cats[cat.name]
         local card=Instance.new("Frame",pages.TOOLS) card.Size=UDim2.new(1,-8,0,40) card.BackgroundColor3=Mid card.LayoutOrder=nextOrder() card.ZIndex=7
-        corner(card,9) stroke(card,1,Color3.fromRGB(20,70,90))
+        corner(card,9) stroke(card,1,Color3.fromRGB(90,64,10))
         local nameB=button(card,"") nameB.Size=UDim2.new(0.27,0,0,28) nameB.Position=UDim2.new(0.02,0,0.5,-14)
         local function rName()
             nameB.Text=cat.name:upper()
-            nameB.BackgroundColor3=c.enabled and Cyan or Color3.fromRGB(60,30,40)
+            nameB.BackgroundColor3=c.enabled and Cyan or Color3.fromRGB(70,30,10)
             nameB.TextColor3=c.enabled and Dark or Color3.new(1,1,1)
         end
         rName()
         nameB.MouseButton1Click:Connect(function() c.enabled=not c.enabled sfx(CFG.ClickSound) rName() end)
         for i,key in ipairs(cat.keys) do
             local kb=button(card,key) kb.Size=UDim2.new(0.125,0,0,28) kb.Position=UDim2.new(0.32+(i-1)*0.134,0,0.5,-14)
-            local function r() kb.BackgroundColor3=c.keys[key] and Cyan or Color3.fromRGB(60,30,40) kb.TextColor3=c.keys[key] and Dark or Color3.new(1,1,1) end
+            local function r() kb.BackgroundColor3=c.keys[key] and Cyan or Color3.fromRGB(70,30,10) kb.TextColor3=c.keys[key] and Dark or Color3.new(1,1,1) end
             r()
             kb.MouseButton1Click:Connect(function() c.keys[key]=not c.keys[key] sfx(CFG.ClickSound) r() end)
         end
@@ -1754,8 +1782,8 @@ end
 do
     local BLUE, PURPLE = Color3.fromRGB(60,140,255), Color3.fromRGB(150,80,220)
     local GREEN, RED = Color3.fromRGB(35,160,100), Color3.fromRGB(200,50,60)
-    local ROWBG = Color3.fromRGB(10,22,34)
-    local GOLD = Color3.fromRGB(240,190,60)
+    local ROWBG = Color3.fromRGB(40,26,4)
+    local GOLD = Color3.fromRGB(255,196,0)
 
     local function subFrame()
         local f = Instance.new("Frame", pages.MACRO) f.Size=UDim2.new(1,-8,0,0) f.AutomaticSize=Enum.AutomaticSize.Y
@@ -1788,7 +1816,7 @@ do
     end
     local function mcard(parent)
         local c = Instance.new("Frame", parent) c.Size=UDim2.new(1,0,0,0) c.AutomaticSize=Enum.AutomaticSize.Y c.BackgroundColor3=Mid c.LayoutOrder=nextOrder() c.ZIndex=7
-        corner(c,10) stroke(c,1,Color3.fromRGB(30,90,110))
+        corner(c,10) stroke(c,1,Color3.fromRGB(120,90,10))
         local l = Instance.new("UIListLayout", c) l.Padding=UDim.new(0,4) l.SortOrder=Enum.SortOrder.LayoutOrder
         local pd = Instance.new("UIPadding", c) pd.PaddingTop=UDim.new(0,6) pd.PaddingBottom=UDim.new(0,6) pd.PaddingLeft=UDim.new(0,6) pd.PaddingRight=UDim.new(0,6)
         return c
@@ -1806,7 +1834,7 @@ do
     local function cycleBtn(row, get, set, opts, w)
         w = w or 110
         local b = mbtn(row, "", w, 26, Dark) b.Position=UDim2.new(1,-w-6,0.5,-13) b.TextColor3=GOLD
-        stroke(b,1,Color3.fromRGB(60,80,100))
+        stroke(b,1,Color3.fromRGB(110,80,10))
         local function render() b.Text = tostring(get()).."  v" end
         render()
         b.MouseButton1Click:Connect(function()
@@ -1898,7 +1926,7 @@ do
         local function rOn() onB.Text = e.on and "ON" or "OFF" onB.BackgroundColor3 = e.on and GREEN or RED end
         rOn()
         onB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) e.on = not e.on rOn() end)
-        local d = mlabel(c, def.desc, 10, Color3.fromRGB(230,200,90), Enum.Font.GothamMedium)
+        local d = mlabel(c, def.desc, 10, Color3.fromRGB(255,220,150), Enum.Font.GothamMedium)
         d.Size=UDim2.new(1,-4,0,0) d.AutomaticSize=Enum.AutomaticSize.Y d.TextWrapped=true d.LayoutOrder=2
         local panel = Instance.new("Frame", c) panel.Size=UDim2.new(1,0,0,32) panel.BackgroundTransparency=1 panel.LayoutOrder=3 panel.Visible=false panel.ZIndex=8
         local left = mbtn(panel, "<", 40, 28, Dark) left.Position=UDim2.fromOffset(0,2) left.TextColor3=GOLD
@@ -1919,12 +1947,12 @@ do
         for _,ch in ipairs(builder:GetChildren()) do
             if not ch:IsA("UIListLayout") then ch:Destroy() end
         end
-        local h1 = mlabel(builder, "EXTRA ACTIONS", 12, Color3.fromRGB(150,220,235)) h1.Size=UDim2.new(1,0,0,20) h1.LayoutOrder=nextOrder()
+        local h1 = mlabel(builder, "EXTRA ACTIONS", 12, Color3.fromRGB(255,220,150)) h1.Size=UDim2.new(1,0,0,20) h1.LayoutOrder=nextOrder()
         for _,def in ipairs(EXTRA_DEFS) do extraCard(builder, def) end
-        local h2 = mlabel(builder, "BLOCKS  (run top to bottom)", 12, Color3.fromRGB(150,220,235)) h2.Size=UDim2.new(1,0,0,20) h2.LayoutOrder=nextOrder()
+        local h2 = mlabel(builder, "BLOCKS  (run top to bottom)", 12, Color3.fromRGB(255,220,150)) h2.Size=UDim2.new(1,0,0,20) h2.LayoutOrder=nextOrder()
         for i,b in ipairs(MACRO.blocks) do blockCard(builder, i, b) end
         local row = Instance.new("Frame", builder) row.Size=UDim2.new(1,0,0,34) row.BackgroundTransparency=1 row.LayoutOrder=nextOrder() row.ZIndex=8
-        local add = mbtn(row, "+ ADD BLOCK", 100, 30, Color3.fromRGB(0,90,120)) add.Position=UDim2.fromOffset(0,2)
+        local add = mbtn(row, "+ ADD BLOCK", 100, 30, Color3.fromRGB(120,80,6)) add.Position=UDim2.fromOffset(0,2)
         local rem = mbtn(row, "- REMOVE LAST", 110, 30, Color3.fromRGB(110,30,50)) rem.Position=UDim2.fromOffset(108,2)
         add.MouseButton1Click:Connect(function()
             sfx(CFG.ClickSound)
@@ -1954,13 +1982,13 @@ do
     toggle(subs.Run, "Pause Fast Attack while macro runs (no M1)", "PauseFastInMacro")
     toggle(subs.Run, "Skip skills on cooldown (turn OFF if skills never fire)", "MacroCD")
     local codeRow = Instance.new("Frame", subs.Run) codeRow.Size=UDim2.new(1,0,0,92) codeRow.BackgroundColor3=Mid codeRow.LayoutOrder=nextOrder() codeRow.ZIndex=7
-    corner(codeRow,9) stroke(codeRow,1,Color3.fromRGB(20,70,90))
+    corner(codeRow,9) stroke(codeRow,1,Color3.fromRGB(90,64,10))
     local codeBox = Instance.new("TextBox", codeRow) codeBox.Size=UDim2.new(1,-16,0,50) codeBox.Position=UDim2.fromOffset(8,6) codeBox.ZIndex=8
     codeBox.BackgroundColor3=Dark codeBox.PlaceholderText="macro code (export / paste to import)" codeBox.Text="" codeBox.ClearTextOnFocus=false
     codeBox.MultiLine=true codeBox.TextWrapped=true codeBox.Font=Enum.Font.Code codeBox.TextSize=10 codeBox.TextColor3=Color3.new(1,1,1)
     codeBox.TextXAlignment=Enum.TextXAlignment.Left codeBox.TextYAlignment=Enum.TextYAlignment.Top corner(codeBox,7)
-    local expB = mbtn(codeRow, "EXPORT", 100, 26, Color3.fromRGB(0,90,120)) expB.Position=UDim2.fromOffset(8,60)
-    local impB = mbtn(codeRow, "IMPORT", 100, 26, Color3.fromRGB(0,90,120)) impB.Position=UDim2.fromOffset(116,60)
+    local expB = mbtn(codeRow, "EXPORT", 100, 26, Color3.fromRGB(120,80,6)) expB.Position=UDim2.fromOffset(8,60)
+    local impB = mbtn(codeRow, "IMPORT", 100, 26, Color3.fromRGB(120,80,6)) impB.Position=UDim2.fromOffset(116,60)
     expB.MouseButton1Click:Connect(function()
         sfx(CFG.ClickSound)
         local ok, str = pcall(function() return Http:JSONEncode({s=S.MacroStartDelay, b=MACRO.blocks, e=MACRO.extras}) end)
@@ -2026,17 +2054,17 @@ do
         -- a TextButton (Active) so taps on it never reach the game (no accidental M1 attack)
         local f = Instance.new("TextButton", gui) f.Size=UDim2.fromOffset(66, def.swap and 84 or 58) f.Position=miniDefaultPos(i)
         f.Text="" f.AutoButtonColor=false f.Active=true
-        f.BackgroundColor3=Color3.fromRGB(8,20,34) f.BackgroundTransparency=0.08 f.ZIndex=15 f.Visible=false corner(f,12)
+        f.BackgroundColor3=Color3.fromRGB(28,18,2) f.BackgroundTransparency=0.08 f.ZIndex=15 f.Visible=false corner(f,12)
         local fs = stroke(f,2,Cyan)
         table.insert(aim.scales, Instance.new("UIScale", f))
         local tl = Instance.new("TextLabel", f) tl.Size=UDim2.new(1,0,0,20) tl.Position=UDim2.fromOffset(0,4) tl.BackgroundTransparency=1 tl.ZIndex=16
         tl.Text=def.t tl.Font=Enum.Font.GothamBlack tl.TextSize=13 tl.TextColor3=Color3.new(1,1,1)
         local sl = Instance.new("TextLabel", f) sl.Size=UDim2.new(1,0,0,16) sl.Position=UDim2.fromOffset(0,26) sl.BackgroundTransparency=1 sl.ZIndex=16
-        sl.Font=Enum.Font.GothamBold sl.TextSize=11 sl.Text=def.st and "OFF" or "TAP" sl.TextColor3=Color3.fromRGB(120,150,165)
+        sl.Font=Enum.Font.GothamBold sl.TextSize=11 sl.Text=def.st and "OFF" or "TAP" sl.TextColor3=Color3.fromRGB(200,170,90)
         local swapB
         if def.swap then
             swapB = Instance.new("TextButton", f) swapB.Size=UDim2.new(1,-10,0,28) swapB.Position=UDim2.fromOffset(5,48) swapB.ZIndex=17
-            swapB.BackgroundColor3=Color3.fromRGB(0,70,95) swapB.Text="SWAP" swapB.TextColor3=Cyan swapB.Font=Enum.Font.GothamBlack swapB.TextSize=12
+            swapB.BackgroundColor3=Color3.fromRGB(90,60,6) swapB.Text="SWAP" swapB.TextColor3=Cyan swapB.Font=Enum.Font.GothamBlack swapB.TextSize=12
             swapB.AutoButtonColor=false corner(swapB,8) stroke(swapB,1.5,Cyan)
             swapB.MouseButton1Click:Connect(swapTarget)
         end
@@ -2053,9 +2081,9 @@ do
                     local on = m.def.st() and true or false
                     local lbl = m.def.lbl or {"ON","OFF"}
                     m.label.Text = on and lbl[1] or lbl[2]
-                    m.label.TextColor3 = on and Cyan or Color3.fromRGB(120,150,165)
-                    m.stroke.Color = on and Cyan or Color3.fromRGB(0,110,140)
-                    m.frame.BackgroundColor3 = on and Color3.fromRGB(0,45,65) or Color3.fromRGB(8,20,34)
+                    m.label.TextColor3 = on and Cyan or Color3.fromRGB(200,170,90)
+                    m.stroke.Color = on and Cyan or Color3.fromRGB(150,110,10)
+                    m.frame.BackgroundColor3 = on and Color3.fromRGB(70,46,4) or Color3.fromRGB(28,18,2)
                 else
                     m.label.Text = "TAP"
                 end
@@ -2071,9 +2099,8 @@ do
     actionRow("BUTTONS","HIDE ALL BUTTONS",function() for _,d in ipairs(MINI) do setFlag("Mini_"..d.id, false) end end)
     actionRow("BUTTONS","Reset button positions",function() for _,m in pairs(miniFrames) do m.frame.Position = miniDefaultPos(m.idx) end end)
     local btnHelp = infoRow("BUTTONS", 74)
-    btnHelp.Text = "Drag a button to move it (unless locked). Tap to use it. CAM = camera follows the target. LOCK = lock the aim target. SWAP = switch to another player. Size also changes the floating LOCK / SWAP buttons and the minimized circle."
+    btnHelp.Text = "Drag a button to move it (unless locked). Tap to use it. CAM = camera follows the target. LOCK = lock the aim target. SWAP = switch to another player. Size also changes the floating LOCK / SWAP buttons and the minimized shawarma bubble."
 end
-
 -- ---------- live text ----------
 task.spawn(function()
     while main.Parent do
@@ -2084,7 +2111,7 @@ task.spawn(function()
         elseif S.AutoBounty then
             subT.Text = S.Target and ("Hunting: "..S.Target.DisplayName.."  Lv "..getLevel(S.Target)) or "Hunting: searching..."
         else
-            subT.Text = "Chris Bounty Hunt  •  idle"
+            subT.Text = "Shawarma PvP  •  idle"
         end
 
         local ch = LP.Character
@@ -2114,7 +2141,7 @@ task.spawn(function()
         LIVE.learnInfo.Text = "Learned skill remotes: " .. (#names > 0 and table.concat(names, ", ") or "(none yet - use a skill with Silent Aim ON)")
 
         LIVE.runBtn.Text = MACRO.running and "STOP MACRO" or "START MACRO"
-        LIVE.runBtn.BackgroundColor3 = MACRO.running and Color3.fromRGB(130,30,50) or Color3.fromRGB(0,90,120)
+        LIVE.runBtn.BackgroundColor3 = MACRO.running and Color3.fromRGB(130,30,50) or Color3.fromRGB(120,80,6)
         LIVE.macroInfo.Text = "Status: "..(MACRO.running and "RUNNING" or "stopped").."\n"..MACRO.status..(MACRO.err and ("\nError: "..MACRO.err) or "")
         task.wait(0.25)
     end
@@ -2122,49 +2149,61 @@ end)
 
 skipB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) skipTarget() end)
 
--- ---------- minimize: the window turns into a small draggable circle button ----------
+-- ---------- minimize: the window turns into a small draggable shawarma-themed circle button ----------
 do
     local minimized, placed = false, false
 
     local bubble = Instance.new("TextButton", gui)
-    bubble.Size=UDim2.fromOffset(46,46) bubble.Text="" bubble.AutoButtonColor=false bubble.Active=true
-    bubble.BackgroundColor3=Color3.fromRGB(5,16,30) bubble.ZIndex=30 bubble.Visible=false
+    bubble.Size=UDim2.fromOffset(48,48) bubble.Text="" bubble.AutoButtonColor=false bubble.Active=true
+    bubble.BackgroundColor3=Color3.fromRGB(30,20,4) bubble.ZIndex=30 bubble.Visible=false
     local bcc = Instance.new("UICorner", bubble) bcc.CornerRadius = UDim.new(0.5,0)
-    local bs = stroke(bubble,2.5,Cyan)
+    local bs = stroke(bubble,3,Cyan)
     local bgr = Instance.new("UIGradient", bubble)
-    bgr.Color = ColorSequence.new(Color3.fromRGB(0,90,125), Color3.fromRGB(3,10,20)) bgr.Rotation = 45
+    bgr.Color = ColorSequence.new(Color3.fromRGB(255,170,20), Color3.fromRGB(40,24,4)) bgr.Rotation = 45
     table.insert(aim.scales, Instance.new("UIScale", bubble))
 
     if CFG.BubbleImage ~= "" then
         local img = Instance.new("ImageLabel", bubble)
-        img.Size=UDim2.fromScale(0.74,0.74) img.Position=UDim2.fromScale(0.13,0.13) img.BackgroundTransparency=1
+        img.Size=UDim2.fromScale(0.82,0.82) img.Position=UDim2.fromScale(0.09,0.09) img.BackgroundTransparency=1
         img.Image=CFG.BubbleImage img.ZIndex=31
         local ic = Instance.new("UICorner", img) ic.CornerRadius = UDim.new(0.5,0)
     else
-        -- built-in icon: a slowly rotating cyan crosshair with a red centre dot
+        -- built-in shawarma icon: a brown wrap wedge with a white sauce drip and green lettuce flecks,
+        -- spinning slowly like a rotisserie, since no real logo asset id was given
         local icon = Instance.new("Frame", bubble) icon.Size=UDim2.fromScale(1,1) icon.BackgroundTransparency=1 icon.ZIndex=31
-        local ring = Instance.new("Frame", icon) ring.Size=UDim2.fromOffset(24,24) ring.Position=UDim2.fromOffset(11,11) ring.BackgroundTransparency=1 ring.ZIndex=31
-        local rc = Instance.new("UICorner", ring) rc.CornerRadius = UDim.new(0.5,0)
-        stroke(ring,2,Cyan)
-        local function tickMark(x,y,w,h)
-            local f = Instance.new("Frame", icon) f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
-            f.BackgroundColor3=Cyan f.BorderSizePixel=0 f.ZIndex=31 corner(f,1)
+
+        local wrap = Instance.new("Frame", icon) wrap.Size=UDim2.fromOffset(30,36) wrap.Position=UDim2.fromOffset(9,6)
+        wrap.BackgroundColor3=Color3.fromRGB(196,140,60) wrap.Rotation=0 wrap.ZIndex=31
+        local wc = Instance.new("UICorner", wrap) wc.CornerRadius = UDim.new(0,10)
+        stroke(wrap,1,Color3.fromRGB(120,80,30))
+
+        local sauce = Instance.new("Frame", wrap) sauce.Size=UDim2.new(1,-6,0,10) sauce.Position=UDim2.fromOffset(3,10)
+        sauce.BackgroundColor3=Color3.fromRGB(255,255,255) sauce.ZIndex=32
+        local sc = Instance.new("UICorner", sauce) sc.CornerRadius = UDim.new(0,5)
+
+        local function fleck(x,y)
+            local f = Instance.new("Frame", wrap) f.Size=UDim2.fromOffset(5,5) f.Position=UDim2.fromOffset(x,y)
+            f.BackgroundColor3=Color3.fromRGB(80,170,70) f.ZIndex=33 corner(f,2)
         end
-        tickMark(22,4,2,10) tickMark(22,32,2,10) tickMark(4,22,10,2) tickMark(32,22,10,2)
-        local dot = Instance.new("Frame", bubble) dot.Size=UDim2.fromOffset(6,6) dot.Position=UDim2.fromOffset(20,20)
-        dot.BackgroundColor3=Color3.fromRGB(255,70,90) dot.BorderSizePixel=0 dot.ZIndex=32
-        local dc = Instance.new("UICorner", dot) dc.CornerRadius = UDim.new(0.5,0)
+        fleck(5,22) fleck(14,25) fleck(21,21)
+
         task.spawn(function()
             while gui.Parent do
                 icon.Rotation = 0
-                tw(icon,8,{Rotation=360},Enum.EasingStyle.Linear).Completed:Wait()
+                tw(icon,6,{Rotation=360},Enum.EasingStyle.Linear).Completed:Wait()
+            end
+        end)
+        task.spawn(function() -- little bounce
+            while gui.Parent do
+                tw(wrap,0.5,{Position=UDim2.fromOffset(9,4)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+                tw(wrap,0.5,{Position=UDim2.fromOffset(9,8)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
             end
         end)
     end
     task.spawn(function() -- glow pulse
         while gui.Parent do
-            tw(bs,1.1,{Color=Color3.fromRGB(0,120,255)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
-            tw(bs,1.1,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+            tw(bs,1.0,{Color=Accent2},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+            tw(bs,1.0,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
         end
     end)
 
@@ -2178,7 +2217,7 @@ do
             end
             bubble.Visible = true
             bubble.Size = UDim2.fromOffset(0,0)
-            tw(bubble,0.3,{Size=UDim2.fromOffset(46,46)},Enum.EasingStyle.Back)
+            tw(bubble,0.3,{Size=UDim2.fromOffset(48,48)},Enum.EasingStyle.Back)
             tw(main,0.22,{Size=UDim2.fromOffset(0,0)}).Completed:Connect(function()
                 if minimized then main.Visible = false end
             end)
