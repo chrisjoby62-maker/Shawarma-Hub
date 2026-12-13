@@ -1,0 +1,691 @@
+
+--[[ CHRIS AUTO BOUNTY | Single-file script for your modded Blox Fruits copy
+     Paste the whole thing into your executor and run it.
+     NOTE: Remote / data names (marked CONFIG) can differ in a modded copy.
+     If something doesn't fire, adjust the CONFIG block right below. ]]
+
+-- ===================== CONFIG =====================
+local CFG = {
+    MinLevelGap     = 700,
+    HoverHeight     = 12,
+    TweenSpeed      = 300,
+    AttackRange     = 60,
+    MoveKeys        = {"Z","X","C","V","F"},
+    MoveDelay       = 0.35,
+    ClickSound      = "rbxassetid://6895079853",
+    HoverSound      = "rbxassetid://6026984224",
+    LevelPath       = {"Data","Level"},
+    PvPValuePath    = {"PvP"},
+    SafeZonesFolder = "_WorldOrigin.SafeZones",
+    NetFolder       = "Modules.Net",
+    AttackRemote    = "RE/RegisterAttack",
+    HitRemote       = "RE/RegisterHit",
+}
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local TS = game:GetService("TweenService")
+local RunS = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local VIM = game:GetService("VirtualInputManager")
+local Lighting = game:GetService("Lighting")
+local LP = Players.LocalPlayer
+local Cam = workspace.CurrentCamera
+
+if (gethui and gethui() or game:GetService("CoreGui")):FindFirstChild("ChrisAutoBounty") then
+    (gethui and gethui() or game:GetService("CoreGui")).ChrisAutoBounty:Destroy()
+end
+
+local S = {
+    AutoBounty = false, FastAttack = false, ESP = true, Camlock = true,
+    UseMoves = true, SkipSafe = true, SkipPvPOff = true, SkipAllies = true,
+    Tools = {},
+    Target = nil,
+}
+local Cyan, Dark, Mid = Color3.fromRGB(0,229,255), Color3.fromRGB(7,16,26), Color3.fromRGB(14,30,46)
+
+local function path(root, str)
+    local o = root
+    for p in string.gmatch(str,"[^%.]+") do
+        o = o and o:FindFirstChild(p)
+    end
+    return o
+end
+
+local function getLevel(plr)
+    local o = plr
+    for _,n in ipairs(CFG.LevelPath) do
+        o = o and o:FindFirstChild(n)
+    end
+    return o and o.Value or 0
+end
+
+local function hrp(plr)
+    return plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+end
+
+local function hum(plr)
+    return plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+end
+
+local function alive(plr)
+    local h = hum(plr)
+    return h and h.Health > 0 and hrp(plr)
+end
+
+local friendCache = {}
+
+local function isAlly(plr)
+    if plr.Team and LP.Team and plr.Team == LP.Team and LP.Team.Name ~= "Pirates" and LP.Team.Name ~= "Marines" then
+        return true
+    end
+    if friendCache[plr.UserId] == nil then
+        local ok, r = pcall(function()
+            return LP:IsFriendsWith(plr.UserId)
+        end)
+        friendCache[plr.UserId] = ok and r or false
+    end
+    local mine, theirs = LP:FindFirstChild("Crew"), plr:FindFirstChild("Crew")
+    if mine and theirs and mine.Value ~= "" and mine.Value == theirs.Value then
+        return true
+    end
+    return friendCache[plr.UserId]
+end
+
+local function inSafeZone(plr)
+    local root = hrp(plr)
+    if not root then return false end
+    local folder = path(workspace, CFG.SafeZonesFolder)
+    if folder then
+        for _,z in ipairs(folder:GetChildren()) do
+            if z:IsA("BasePart") then
+                local rel = z.CFrame:PointToObjectSpace(root.Position)
+                local h = z.Size/2
+                if math.abs(rel.X)<=h.X and math.abs(rel.Y)<=h.Y+20 and math.abs(rel.Z)<=h.Z then
+                    return true
+                end
+            end
+        end
+    end
+    return plr.Character:FindFirstChildOfClass("ForceField") ~= nil
+end
+
+local function pvpOff(plr)
+    local v = plr
+    for _,n in ipairs(CFG.PvPValuePath) do
+        v = v and v:FindFirstChild(n)
+    end
+    if v and v:IsA("BoolValue") then return not v.Value end
+    return false
+end
+
+local function eligible(plr)
+    if plr == LP or not alive(plr) then return false end
+    if S.SkipAllies and isAlly(plr) then return false end
+    if getLevel(plr) < getLevel(LP) - CFG.MinLevelGap then return false end
+    if S.SkipSafe and inSafeZone(plr) then return false end
+    if S.SkipPvPOff and pvpOff(plr) then return false end
+    return true
+end
+
+local function allTools()
+    local list = {}
+    for _,c in ipairs({LP.Backpack, LP.Character}) do
+        if c then
+            for _,t in ipairs(c:GetChildren()) do
+                if t:IsA("Tool") then table.insert(list,t) end
+            end
+        end
+    end
+    return list
+end
+
+local function toolCfg(name)
+    if not S.Tools[name] then
+        local k = {}
+        for _,key in ipairs(CFG.MoveKeys) do k[key]=true end
+        S.Tools[name] = {enabled=true, keys=k}
+    end
+    return S.Tools[name]
+end
+
+local function equip(tool)
+    local h = hum(LP)
+    if h and tool.Parent ~= LP.Character then h:EquipTool(tool) end
+end
+
+local function press(key)
+    local kc = Enum.KeyCode[key]
+    VIM:SendKeyEvent(true,kc,false,game)
+    task.wait(0.05)
+    VIM:SendKeyEvent(false,kc,false,game)
+end
+
+local Net = path(RS, CFG.NetFolder)
+local AtkR = Net and Net:FindFirstChild(CFG.AttackRemote)
+local HitR = Net and Net:FindFirstChild(CFG.HitRemote)
+
+local function nearbyTargets()
+    local out = {}
+    local me = hrp(LP)
+    if not me then return out end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and alive(p) and (hrp(p).Position-me.Position).Magnitude <= CFG.AttackRange and not (S.SkipAllies and isAlly(p)) then
+            table.insert(out, p.Character)
+        end
+    end
+    for _,folder in ipairs({workspace:FindFirstChild("Enemies")}) do
+        for _,m in ipairs(folder:GetChildren()) do
+            local r, h = m:FindFirstChild("HumanoidRootPart"), m:FindFirstChildOfClass("Humanoid")
+            if r and h and h.Health>0 and (r.Position-me.Position).Magnitude <= CFG.AttackRange then
+                table.insert(out,m)
+            end
+        end
+    end
+    return out
+end
+
+task.spawn(function()
+    while task.wait(0.03) do
+        if S.FastAttack then
+            pcall(function()
+                local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+                if not tool then return end
+                local targets = nearbyTargets()
+                if #targets == 0 then return end
+                if AtkR and HitR then
+                    local list = {}
+                    for _,c in ipairs(targets) do
+                        local part = c:FindFirstChild("Head") or c:FindFirstChild("HumanoidRootPart")
+                        if part then table.insert(list,{c,part}) end
+                    end
+                    AtkR:FireServer(0)
+                    HitR:FireServer(list[1][2], list)
+                else
+                    tool:Activate()
+                end
+            end)
+        end
+    end
+end)
+
+local function pickTarget()
+    local me, best, bd = hrp(LP), nil, math.huge
+    if not me then return end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if eligible(p) then
+            local d = (hrp(p).Position-me.Position).Magnitude
+            if d < bd then best, bd = p, d end
+        end
+    end
+    return best
+end
+
+local function flyTo(pos)
+    local me = hrp(LP)
+    if not me then return end
+    local d = (me.Position-pos).Magnitude
+    if d > 10 then
+        local t = TS:Create(me, TweenInfo.new(d/CFG.TweenSpeed, Enum.EasingStyle.Linear), {CFrame=CFrame.new(pos)})
+        t:Play()
+        return t
+    else
+        me.CFrame = CFrame.new(pos)
+    end
+end
+
+task.spawn(function()
+    local curTween
+    while task.wait(0.05) do
+        if not S.AutoBounty then
+            S.Target = nil
+            if curTween then curTween:Cancel() curTween=nil end
+        else
+            pcall(function()
+                if not S.Target or not eligible(S.Target) then S.Target = pickTarget() end
+                local t = S.Target
+                if not t or not alive(LP) then return end
+                local goal = hrp(t).Position + Vector3.new(0, CFG.HoverHeight, 0)
+                if curTween then curTween:Cancel() end
+                curTween = flyTo(goal)
+                hrp(LP).AssemblyLinearVelocity = Vector3.zero
+            end)
+        end
+    end
+end)
+
+RunS.RenderStepped:Connect(function()
+    if S.AutoBounty and S.Camlock and S.Target and alive(S.Target) then
+        Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, hrp(S.Target).Position)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if S.AutoBounty and S.UseMoves and S.Target and alive(S.Target) then
+            local me = hrp(LP)
+            if me and (me.Position-hrp(S.Target).Position).Magnitude < 40 then
+                for _,tool in ipairs(allTools()) do
+                    local c = toolCfg(tool.Name)
+                    if c.enabled and S.AutoBounty then
+                        equip(tool)
+                        task.wait(0.15)
+                        for _,key in ipairs(CFG.MoveKeys) do
+                            if c.keys[key] and S.AutoBounty then
+                                press(key)
+                                task.wait(CFG.MoveDelay)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+local espObjs = {}
+
+local function makeESP(plr)
+    local bb = Instance.new("BillboardGui")
+    bb.Name="ChrisESP"
+    bb.AlwaysOnTop=true
+    bb.Size=UDim2.fromOffset(150,44)
+    bb.StudsOffset=Vector3.new(0,3.5,0)
+    local l = Instance.new("TextLabel", bb)
+    l.BackgroundTransparency=1
+    l.Size=UDim2.fromScale(1,1)
+    l.Font=Enum.Font.GothamBold
+    l.TextSize=13
+    l.TextColor3=Cyan
+    l.TextStrokeTransparency=0.4
+    l.RichText=true
+    espObjs[plr]={gui=bb,label=l}
+end
+
+RunS.Heartbeat:Connect(function()
+    local me = hrp(LP)
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            local o = espObjs[p]
+            if S.ESP and alive(p) and me then
+                if not o then makeESP(p) o = espObjs[p] end
+                o.gui.Adornee = hrp(p)
+                o.gui.Parent = hrp(p)
+                local h = hum(p)
+                local dist = math.floor((hrp(p).Position-me.Position).Magnitude)
+                local hp = math.floor(h.Health/math.max(h.MaxHealth,1)*100)
+                o.label.Text = string.format("%s\nLv %d | %dm | %d%% HP", p.DisplayName, getLevel(p), dist, hp)
+                o.label.TextColor3 = (S.Target==p) and Color3.fromRGB(255,60,90) or Cyan
+            elseif o then
+                o.gui.Parent = nil
+            end
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if espObjs[p] then
+        espObjs[p].gui:Destroy()
+        espObjs[p]=nil
+    end
+end)
+
+local gui = Instance.new("ScreenGui")
+gui.Name="ChrisAutoBounty"
+gui.ResetOnSpawn=false
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+gui.Parent = gethui and gethui() or game:GetService("CoreGui")
+
+local function sfx(id, vol)
+    local s = Instance.new("Sound")
+    s.SoundId=id
+    s.Volume=vol or 0.6
+    s.Parent=gui
+    s:Play()
+    s.Ended:Once(function() s:Destroy() end)
+end
+
+local function tw(o,t,p,style,dir)
+    local x=TS:Create(o,TweenInfo.new(t,style or Enum.EasingStyle.Quint,dir or Enum.EasingDirection.Out),p)
+    x:Play()
+    return x
+end
+
+local function corner(o,r)
+    local c=Instance.new("UICorner",o)
+    c.CornerRadius=UDim.new(0,r or 8)
+    return c
+end
+
+local function stroke(o,th,col)
+    local s=Instance.new("UIStroke",o)
+    s.Thickness=th or 1.5
+    s.Color=col or Cyan
+    s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    return s
+end
+
+local blur = Instance.new("BlurEffect",Lighting)
+blur.Size=0
+
+local main = Instance.new("Frame",gui)
+main.Size=UDim2.fromOffset(0,0)
+main.Position=UDim2.fromScale(0.5,0.5)
+main.AnchorPoint=Vector2.new(0.5,0.5)
+main.BackgroundColor3=Dark
+main.ClipsDescendants=true
+corner(main,14)
+
+local mainStroke = stroke(main,2)
+local grad = Instance.new("UIGradient",main)
+grad.Color=ColorSequence.new(Color3.fromRGB(10,26,40), Color3.fromRGB(4,10,18))
+grad.Rotation=90
+
+task.spawn(function()
+    while main.Parent do
+        tw(mainStroke,1.2,{Color=Color3.fromRGB(0,120,255)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+        tw(mainStroke,1.2,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
+    end
+end)
+
+for i=1,14 do
+    local p=Instance.new("Frame",main)
+    p.Size=UDim2.fromOffset(3,3)
+    p.BackgroundColor3=Cyan
+    p.BackgroundTransparency=0.6
+    p.BorderSizePixel=0
+    p.ZIndex=0
+    corner(p,2)
+    task.spawn(function()
+        while main.Parent do
+            p.Position=UDim2.new(math.random(),0,1.05,0)
+            local t=math.random(40,90)/10
+            tw(p,t,{Position=UDim2.new(math.random(),0,-0.05,0),BackgroundTransparency=1},Enum.EasingStyle.Linear).Completed:Wait()
+            p.BackgroundTransparency=0.6
+        end
+    end)
+end
+
+local title = Instance.new("TextLabel",main)
+title.Size=UDim2.new(1,-90,0,36)
+title.Position=UDim2.fromOffset(14,6)
+title.BackgroundTransparency=1
+title.Text="CHRIS AUTO BOUNTY"
+title.Font=Enum.Font.GothamBlack
+title.TextSize=20
+title.TextXAlignment=Enum.TextXAlignment.Left
+title.TextColor3=Color3.new(1,1,1)
+
+local tg = Instance.new("UIGradient",title)
+tg.Color=ColorSequence.new(Cyan,Color3.fromRGB(0,110,255),Cyan)
+
+task.spawn(function()
+    while main.Parent do
+        tg.Offset=Vector2.new(-1,0)
+        tw(tg,2.5,{Offset=Vector2.new(1,0)},Enum.EasingStyle.Linear).Completed:Wait()
+    end
+end)
+
+local sub = Instance.new("TextLabel",main)
+sub.Size=UDim2.new(1,-20,0,14)
+sub.Position=UDim2.fromOffset(14,36)
+sub.BackgroundTransparency=1
+sub.Text="Chris Bounty Hunt  •  idle"
+sub.Font=Enum.Font.Gotham
+sub.TextSize=11
+sub.TextColor3=Color3.fromRGB(120,200,220)
+sub.TextXAlignment=Enum.TextXAlignment.Left
+
+local function topBtn(txt,xoff)
+    local b=Instance.new("TextButton",main)
+    b.Size=UDim2.fromOffset(28,28)
+    b.Position=UDim2.new(1,xoff,0,10)
+    b.BackgroundColor3=Mid
+    b.Text=txt
+    b.TextColor3=Cyan
+    b.Font=Enum.Font.GothamBold
+    b.TextSize=16
+    b.AutoButtonColor=false
+    corner(b,8)
+    stroke(b,1)
+    b.MouseEnter:Connect(function()
+        sfx(CFG.HoverSound,0.25)
+        tw(b,0.15,{BackgroundColor3=Cyan,TextColor3=Dark,Size=UDim2.fromOffset(31,31)})
+    end)
+    b.MouseLeave:Connect(function()
+        tw(b,0.15,{BackgroundColor3=Mid,TextColor3=Cyan,Size=UDim2.fromOffset(28,28)})
+    end)
+    return b
+end
+
+local closeB, miniB = topBtn("X",-38), topBtn("–",-72)
+
+local scroll = Instance.new("ScrollingFrame",main)
+scroll.Position=UDim2.fromOffset(10,58)
+scroll.Size=UDim2.new(1,-20,1,-68)
+scroll.BackgroundTransparency=1
+scroll.BorderSizePixel=0
+scroll.ScrollBarThickness=3
+scroll.ScrollBarImageColor3=Cyan
+scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+scroll.CanvasSize=UDim2.new()
+
+local lay=Instance.new("UIListLayout",scroll)
+lay.Padding=UDim.new(0,7)
+lay.SortOrder=Enum.SortOrder.LayoutOrder
+
+local order=0
+local function nextOrder()
+    order+=1
+    return order
+end
+
+local function header(txt)
+    local l=Instance.new("TextLabel",scroll)
+    l.Size=UDim2.new(1,-6,0,20)
+    l.BackgroundTransparency=1
+    l.Text="▸ "..txt
+    l.Font=Enum.Font.GothamBold
+    l.TextSize=12
+    l.TextColor3=Cyan
+    l.TextXAlignment=Enum.TextXAlignment.Left
+    l.LayoutOrder=nextOrder()
+end
+
+local function toggle(label, key, cb)
+    local row=Instance.new("TextButton",scroll)
+    row.Size=UDim2.new(1,-6,0,38)
+    row.BackgroundColor3=Mid
+    row.Text=""
+    row.AutoButtonColor=false
+    row.LayoutOrder=nextOrder()
+    corner(row,10)
+    local st=stroke(row,1,Color3.fromRGB(20,70,90))
+    local l=Instance.new("TextLabel",row)
+    l.Size=UDim2.new(1,-70,1,0)
+    l.Position=UDim2.fromOffset(12,0)
+    l.BackgroundTransparency=1
+    l.Text=label
+    l.Font=Enum.Font.GothamMedium
+    l.TextSize=13
+    l.TextColor3=Color3.new(1,1,1)
+    l.TextXAlignment=Enum.TextXAlignment.Left
+    local track=Instance.new("Frame",row)
+    track.Size=UDim2.fromOffset(44,22)
+    track.Position=UDim2.new(1,-56,0.5,-11)
+    track.BackgroundColor3=Color3.fromRGB(30,45,60)
+    corner(track,11)
+    local knob=Instance.new("Frame",track)
+    knob.Size=UDim2.fromOffset(18,18)
+    knob.Position=UDim2.fromOffset(2,2)
+    knob.BackgroundColor3=Color3.new(1,1,1)
+    corner(knob,9)
+    local function render(on)
+        tw(track,0.25,{BackgroundColor3=on and Cyan or Color3.fromRGB(30,45,60)})
+        tw(knob,0.3,{Position=on and UDim2.fromOffset(24,2) or UDim2.fromOffset(2,2)},Enum.EasingStyle.Back)
+        tw(st,0.25,{Color=on and Cyan or Color3.fromRGB(20,70,90)})
+    end
+    render(S[key])
+    row.MouseEnter:Connect(function()
+        sfx(CFG.HoverSound,0.2)
+        tw(row,0.15,{BackgroundColor3=Color3.fromRGB(20,44,64)})
+    end)
+    row.MouseLeave:Connect(function()
+        tw(row,0.15,{BackgroundColor3=Mid})
+    end)
+    row.MouseButton1Click:Connect(function()
+        S[key]=not S[key]
+        sfx(CFG.ClickSound)
+        render(S[key])
+        tw(row,0.08,{Size=UDim2.new(1,-14,0,35)}).Completed:Connect(function()
+            tw(row,0.2,{Size=UDim2.new(1,-6,0,38)},Enum.EasingStyle.Back)
+        end)
+        if cb then cb(S[key]) end
+    end)
+end
+
+header("MAIN")
+toggle("Auto Bounty (Chris Bounty Hunt)","AutoBounty",function(on)
+    sub.Text="Chris Bounty Hunt  •  "..(on and "HUNTING" or "idle")
+end)
+toggle("Fast Attack (works without Auto Bounty)","FastAttack")
+toggle("Camlock on target","Camlock")
+toggle("Use tool moves","UseMoves")
+header("FILTERS")
+toggle("Skip allies / friends / crew","SkipAllies")
+toggle("Skip safe zone players","SkipSafe")
+toggle("Skip PvP-off players","SkipPvPOff")
+header("VISUALS")
+toggle("ESP (Level • Distance • Health)","ESP")
+
+header("TOOLS & MOVES  (tap to disable)")
+local toolHolder=Instance.new("Frame",scroll)
+toolHolder.Size=UDim2.new(1,-6,0,0)
+toolHolder.AutomaticSize=Enum.AutomaticSize.Y
+toolHolder.BackgroundTransparency=1
+toolHolder.LayoutOrder=nextOrder()
+local tl=Instance.new("UIListLayout",toolHolder)
+tl.Padding=UDim.new(0,6)
+
+local function button(parent,txt,w,h)
+    local b=Instance.new("TextButton",parent)
+    b.Size=UDim2.fromOffset(w,h)
+    b.BackgroundColor3=Mid
+    b.Text=txt
+    b.TextColor3=Color3.new(1,1,1)
+    b.Font=Enum.Font.GothamBold
+    b.TextSize=12
+    b.AutoButtonColor=false
+    corner(b,7)
+    stroke(b,1,Cyan)
+    return b
+end
+
+local function buildTools()
+    for _,c in ipairs(toolHolder:GetChildren()) do
+        if c:IsA("Frame") then c:Destroy() end
+    end
+    for _,tool in ipairs(allTools()) do
+        local c=toolCfg(tool.Name)
+        local card=Instance.new("Frame",toolHolder)
+        card.Size=UDim2.new(1,0,0,66)
+        card.BackgroundColor3=Mid
+        corner(card,10)
+        stroke(card,1,Color3.fromRGB(20,70,90))
+        local nameB=button(card,"",150,26)
+        nameB.Position=UDim2.fromOffset(8,6)
+        nameB.TextXAlignment=Enum.TextXAlignment.Left
+        local function rName()
+            nameB.Text="  "..(tool.ToolTip~="" and tool.ToolTip:upper() or "TOOL")..": "..tool.Name:sub(1,12)
+            nameB.BackgroundColor3=c.enabled and Cyan or Color3.fromRGB(60,30,40)
+            nameB.TextColor3=c.enabled and Dark or Color3.new(1,1,1)
+        end
+        rName()
+        nameB.MouseButton1Click:Connect(function()
+            c.enabled=not c.enabled
+            sfx(CFG.ClickSound)
+            rName()
+        end)
+        for i,key in ipairs(CFG.MoveKeys) do
+            local kb=button(card,key,40,24)
+            kb.Position=UDim2.fromOffset(8+(i-1)*46,36)
+            local function r()
+                kb.BackgroundColor3=c.keys[key] and Cyan or Color3.fromRGB(60,30,40)
+                kb.TextColor3=c.keys[key] and Dark or Color3.new(1,1,1)
+            end
+            r()
+            kb.MouseButton1Click:Connect(function()
+                c.keys[key]=not c.keys[key]
+                sfx(CFG.ClickSound)
+                r()
+                tw(kb,0.08,{Size=UDim2.fromOffset(36,21)}).Completed:Connect(function()
+                    tw(kb,0.2,{Size=UDim2.fromOffset(40,24)},Enum.EasingStyle.Back)
+                end)
+            end)
+        end
+    end
+end
+
+local refresh=button(scroll,"⟳  Refresh tool list",200,32)
+refresh.LayoutOrder=nextOrder()
+refresh.Size=UDim2.new(1,-6,0,32)
+refresh.MouseButton1Click:Connect(function()
+    sfx(CFG.ClickSound)
+    buildTools()
+end)
+
+buildTools()
+LP.CharacterAdded:Connect(function()
+    task.wait(2)
+    buildTools()
+end)
+
+do
+    local dragging, ds, sp
+    main.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            if i.Position.Y-main.AbsolutePosition.Y<50 then
+                dragging=true
+                ds=i.Position
+                sp=main.Position
+            end
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then
+            local d=i.Position-ds
+            main.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            dragging=false
+        end
+    end)
+end
+
+local FULL, mini = UDim2.fromOffset(360,470), false
+
+miniB.MouseButton1Click:Connect(function()
+    sfx(CFG.ClickSound)
+    mini=not mini
+    tw(main,0.4,{Size=mini and UDim2.fromOffset(360,54) or FULL},Enum.EasingStyle.Back)
+end)
+
+closeB.MouseButton1Click:Connect(function()
+    sfx(CFG.ClickSound)
+    S.AutoBounty=false
+    S.FastAttack=false
+    tw(blur,0.4,{Size=0})
+    tw(main,0.4,{Size=UDim2.fromOffset(0,0)},Enum.EasingStyle.Back,Enum.EasingDirection.In).Completed:Wait()
+    for _,o in pairs(espObjs) do o.gui:Destroy() end
+    blur:Destroy()
+    gui:Destroy()
+end)
+
+sfx(CFG.ClickSound,0.8)
+tw(blur,0.5,{Size=12})
+tw(main,0.6,{Size=FULL},Enum.EasingStyle.Back)
+task.delay(1.2,function()
+    tw(blur,0.6,{Size=0})
+end)
