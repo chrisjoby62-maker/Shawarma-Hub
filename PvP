@@ -8,7 +8,7 @@ local CFG = {
     TweenSpeed      = 300,
     AttackRange     = 60,
     BuddyRange      = 150,
-    MoveDelay       = 0.35,
+    MoveDelay       = 0.12,       -- faster default gap between macro skill presses
     SkipSeconds     = 120,
     ImmuneSeconds   = 5,
     ImmuneSkip      = 300,
@@ -22,9 +22,6 @@ local CFG = {
     SafeYPad        = 60,
     SoruKey         = "Q",
     SoruCooldown    = 3,
-    -- Paste your logo's Roblox asset id here once you've uploaded it (Studio > Asset Manager, or roblox.com/create).
-    -- A picture pasted into this chat is not a Roblox asset, so it can't be used directly - this field is how you plug it in.
-    -- Example: "rbxassetid://123456789". Leave blank to use the built-in animated shawarma icon instead.
     BubbleImage     = "",
     ClickSound      = "rbxassetid://6895079853",
     HoverSound      = "rbxassetid://6026984224",
@@ -43,6 +40,7 @@ local CFG = {
     V4Retry         = 15,
     CommFPath       = "Remotes.CommF_",
     SilentRemotes   = {RemoteEvent=true, RemoteFunction=true, RemoteFunctionShoot=true, RemoteEventShoot=true},
+    GodhumanName    = "godhuman", -- matched against the tool name/tooltip, case-insensitive
 }
 -- ==================================================
 
@@ -80,6 +78,7 @@ local S = {
     FaceAssist=true, FaceAlways=false, SnapCam=true, AutoLearn=true,
     AimLine=true, AimPredict=false, PredictAmt=5, AimSmooth=3, AimFOV=250,
     MacroCD=true, MacroLoop=false, MacroNeedTarget=false, MacroStartDelay=0, PauseFastInMacro=true, HideCursor=true,
+    MacroGodhumanLock=true,
     MiniLocked=false, MiniScale=1,
     Cats={}, Target=nil, Skipped={}, Manual={},
 }
@@ -91,16 +90,16 @@ end
 local MACRO = {
     running=false, status="Stopped", err=nil,
     blocks = {
-        {on=true, hold=false, weapon="Fruit", key="X", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.2},
-        {on=true, hold=false, weapon="Fruit", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.2},
-        {on=true, hold=false, weapon="Melee", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.2},
+        {on=true, hold=false, weapon="Fruit", key="X", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.1},
+        {on=true, hold=false, weapon="Fruit", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.1},
+        {on=true, hold=false, weapon="Melee", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.1},
     },
     extras = {soru={on=false,pos=0}, v3={on=false,pos=3}, v4={on=false,pos=3}},
 }
 
 -- ---- SHAWARMA PVP theme: yellow / gold ----
 local Cyan, Dark, Mid = Color3.fromRGB(255,196,0), Color3.fromRGB(26,18,4), Color3.fromRGB(48,34,8)
-local Accent1, Accent2 = Color3.fromRGB(255,255,255), Color3.fromRGB(255,120,20) -- sauce white / grill orange
+local Accent1, Accent2 = Color3.fromRGB(255,255,255), Color3.fromRGB(255,120,20)
 
 -- ---------- helpers ----------
 local function path(root, str) local o = root for p in string.gmatch(str,"[^%.]+") do o = o and o:FindFirstChild(p) end return o end
@@ -262,6 +261,11 @@ end
 
 -- ---------- tools ----------
 local function isBuddy(tool) return tool and tool.Name:lower():find("buddy",1,true) ~= nil end
+local function isGodhuman(tool)
+    if not tool then return false end
+    local gn = CFG.GodhumanName:lower()
+    return tool.Name:lower():find(gn,1,true) ~= nil or (tool.ToolTip or ""):lower():find(gn,1,true) ~= nil
+end
 local function toolAllowed(tool)
     if not tool then return false end
     local n = TIPMAP[tool.ToolTip]
@@ -617,7 +621,7 @@ do
                             local tool = findTool(cat.tip)
                             if tool then
                                 equip(tool)
-                                task.wait(0.15)
+                                task.wait(0.1)
                                 for _,key in ipairs(cat.keys) do
                                     if c.keys[key] and S.AutoBounty and S.Target and not S.Fleeing and not MACRO.running then
                                         aimPress(key)
@@ -693,6 +697,24 @@ local function tw(o,t,p,style,dir) local x=TS:Create(o,TweenInfo.new(t,style or 
 local function corner(o,r) local c=Instance.new("UICorner",o) c.CornerRadius=UDim.new(0,r or 8) return c end
 local function stroke(o,th,col) local s=Instance.new("UIStroke",o) s.Thickness=th or 1.5 s.Color=col or Cyan s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border return s end
 
+-- small toast notification (top-of-screen banner), used by Keybinds feedback
+local function toast(msg)
+    local t = Instance.new("TextLabel", gui)
+    t.AnchorPoint=Vector2.new(0.5,0) t.Position=UDim2.new(0.5,0,0,60) t.Size=UDim2.fromOffset(260,34)
+    t.BackgroundColor3=Color3.fromRGB(40,26,4) t.TextColor3=Color3.new(1,1,1) t.Font=Enum.Font.GothamBold t.TextSize=13
+    t.Text=msg t.ZIndex=50 t.TextWrapped=true t.BackgroundTransparency=0.05
+    corner(t,10) local ts = stroke(t,1.5,Cyan)
+    t.Position = UDim2.new(0.5,0,0,30)
+    t.BackgroundTransparency = 1 t.TextTransparency = 1 ts.Transparency = 1
+    tw(t,0.25,{Position=UDim2.new(0.5,0,0,60), BackgroundTransparency=0.05, TextTransparency=0})
+    tw(ts,0.25,{Transparency=0})
+    task.delay(1.6, function()
+        tw(t,0.3,{Position=UDim2.new(0.5,0,0,30), BackgroundTransparency=1, TextTransparency=1})
+        tw(ts,0.3,{Transparency=1})
+        task.delay(0.35, function() t:Destroy() end)
+    end)
+end
+
 -- draggable on-screen button: tap = onClick, drag = move (unless "Lock button positions" is on; free=true ignores the lock)
 local function makeDraggable(f, onClick, ignore, free)
     local down, moved, start, startPos = false, false, nil, nil
@@ -725,7 +747,8 @@ end
 -- ===================== AIMBOT (camera aim + SILENT aim) =====================
 local aim = {target=nil, part=nil, locked=false, isNpc=false, name="", msg="",
              vel=Vector3.zero, lastPart=nil, lastPos=nil, lastT=0, sPos=nil, scales={}}
-local function aimActive() return S.Aimbot or S.SilentAim or S.CamFollow or MACRO.running end
+local godhumanCamlock = false -- extra camlock while a Godhuman skill is executing, set by the macro
+local function aimActive() return S.Aimbot or S.SilentAim or S.CamFollow or MACRO.running or godhumanCamlock end
 local function nearestMode() return S.SilentAim or not S.Aimbot end
 
 local function aimPos()
@@ -760,11 +783,8 @@ RunS.Heartbeat:Connect(function()
     aim.sPos = (S.SilentAim and aim.target) and aimPos() or nil
 end)
 
--- skill-remote learning: the hook records which remotes the game fires right around a skill press,
--- then redirects those too (this is what makes Buddy Sword X etc. work with unknown remote names)
 local learn = {learned={}, log={}, untilT=0}
 
--- Silent aim hooks (no method calls inside them, or the real remote would not fire)
 local HOOKS = false
 do
     local PART_CLASSES = {Part=true, MeshPart=true, UnionOperation=true, WedgePart=true, SpawnLocation=true,
@@ -796,7 +816,7 @@ do
             if S.AutoLearn and now < learn.untilT then
                 local c = 0
                 for _,e in ipairs(log) do if e.n == name and now - e.t < 2 then c += 1 end end
-                if c > 4 then return nil end -- fires constantly = not a skill remote
+                if c > 4 then return nil end
                 learn.learned[name] = true
             else
                 return nil
@@ -846,7 +866,6 @@ do
     end)
 end
 
--- candidate list (sorted best first)
 local collectCandidates
 do
     local rayP = RaycastParams.new()
@@ -918,7 +937,6 @@ do
     end
 end
 
--- visuals + floating LOCK / SWAP buttons
 local toggleLock, swapTarget
 do
     local aimLine = Instance.new("Frame", gui)
@@ -997,7 +1015,6 @@ do
         end
     end)
 
-    -- line / marker / camera aim
     RunS.RenderStepped:Connect(function()
         local vs = Cam.ViewportSize
         local center = Vector2.new(vs.X/2, vs.Y/2)
@@ -1008,10 +1025,10 @@ do
             fovC.Position = UDim2.fromOffset(center.X, center.Y)
         end
 
-        local camAim = (aim.locked and not S.SilentAim) or S.CamFollow
+        local camAim = (aim.locked and not S.SilentAim) or S.CamFollow or godhumanCamlock
         local pos = (aimActive() and aim.target) and aimPos() or nil
         if pos then
-            local col = aim.locked and Color3.fromRGB(255,60,90) or Cyan
+            local col = (aim.locked or godhumanCamlock) and Color3.fromRGB(255,60,90) or Cyan
             local sp, on = Cam:WorldToViewportPoint(pos)
             local onScreen = on and sp.X >= 0 and sp.X <= vs.X and sp.Y >= 0 and sp.Y <= vs.Y
             local tp
@@ -1053,6 +1070,7 @@ do
 
             if camAim then
                 local a = 1 / (1 + (S.AimSmooth - 1) * 1.2)
+                if godhumanCamlock then a = 1 end -- snap instantly for the Godhuman window
                 Cam.CFrame = Cam.CFrame:Lerp(CFrame.lookAt(Cam.CFrame.Position, pos), a)
             end
         else
@@ -1064,7 +1082,7 @@ do
         end
     end)
 end
--- target picker (10x per second)
+
 task.spawn(function()
     while task.wait(0.1) do
         pcall(function()
@@ -1072,7 +1090,7 @@ task.spawn(function()
             local me = hrp(LP)
             if not me then return end
 
-            if S.AutoBounty and S.Target and alive(S.Target) and (S.SilentAim or MACRO.running or S.CamFollow) then
+            if S.AutoBounty and S.Target and alive(S.Target) and (S.SilentAim or MACRO.running or S.CamFollow or godhumanCamlock) then
                 aim.target, aim.part, aim.isNpc, aim.name, aim.locked = S.Target.Character, hrp(S.Target), false, S.Target.DisplayName, false
                 aim.msg = ""
                 return
@@ -1116,7 +1134,6 @@ task.spawn(function()
         end)
     end
 end)
-
 -- ===================== SKILL ENGINE: face assist, Buddy X hit, MACRO =====================
 local startMacro, stopMacro, resetAll
 do
@@ -1138,7 +1155,6 @@ do
         return r and r.Position
     end
 
-    -- Face assist: turns your character toward the target so facing-based skills (Godhuman Z etc.) hit
     local faceUntil, faceForceUntil, faceRestore = 0, 0, false
     RunS.Heartbeat:Connect(function()
         local r, h = hrp(LP), hum(LP)
@@ -1157,7 +1173,6 @@ do
         if faceRestore then h.AutoRotate = true faceRestore = false end
     end)
 
-    -- Buddy Sword X: keep registering hits on the target so it takes damage even if the skill misses
     local bursting = {}
     local function burstHit(char)
         if bursting[char] then return end
@@ -1167,7 +1182,7 @@ do
                 local h = char:FindFirstChildOfClass("Humanoid")
                 if not char.Parent or not h or h.Health <= 0 then break end
                 sendHit(char)
-                task.wait(0.12)
+                task.wait(0.1)
             end
             bursting[char] = nil
         end)
@@ -1176,10 +1191,9 @@ do
     local lastSkill = {}
     local function onSkill(key, hold)
         local now = tick()
-        if lastSkill[key] and now - lastSkill[key] < 0.25 then return end
+        if lastSkill[key] and now - lastSkill[key] < 0.2 then return end
         lastSkill[key] = now
 
-        -- remote learning: open a window, and look back at remotes fired just before this press
         if S.AutoLearn then
             learn.untilT = now + 0.6
             local counts = {}
@@ -1191,7 +1205,7 @@ do
 
         local tgt = skillTarget()
         if not tgt then return end
-        if (S.SilentAim or S.Aimbot) and S.FaceAssist then faceUntil = math.max(faceUntil, now + math.max(0.7, (hold or 0) + 0.3)) end
+        if (S.SilentAim or S.Aimbot) and S.FaceAssist then faceUntil = math.max(faceUntil, now + math.max(0.6, (hold or 0) + 0.25)) end
         local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
         if S.BuddyXHit and key == "X" and tool and isBuddy(tool) then
             local r, me = tgt:FindFirstChild("HumanoidRootPart"), hrp(LP)
@@ -1199,7 +1213,6 @@ do
         end
     end
 
-    -- manual skills: keyboard keys and the game's on-screen skill buttons also trigger face assist / Buddy X
     local SKILLKEYS = {Z=true, X=true, C=true, V=true, F=true}
     UIS.InputBegan:Connect(function(input)
         pcall(function()
@@ -1221,10 +1234,10 @@ do
         end)
     end)
 
-    -- the "press a skill" used by Auto Bounty and the MACRO
+    -- the "press a skill" used by Auto Bounty and the MACRO (faster timings)
     aimPress = function(key, hold)
         onSkill(key, hold)
-        if (S.SilentAim or S.Aimbot) and S.FaceAssist then task.wait(0.08) end
+        if (S.SilentAim or S.Aimbot) and S.FaceAssist then task.wait(0.04) end
         local function doPress() if hold and hold > 0 then holdKey(key, hold) else press(key) end end
         local snapPos
         if S.SilentAim then
@@ -1232,12 +1245,12 @@ do
         elseif S.Aimbot and aim.target then
             snapPos = aimPos()
         end
-        if snapPos then -- point the camera at the target just for this skill, then put it back
+        if snapPos then
             local old = Cam.CFrame
             Cam.CFrame = CFrame.lookAt(old.Position, snapPos)
-            task.wait(0.06)
+            task.wait(0.03)
             doPress()
-            task.wait(0.12)
+            task.wait(0.06)
             Cam.CFrame = old
         else
             doPress()
@@ -1269,8 +1282,8 @@ do
         local me, tr = hrp(LP), tgt:FindFirstChild("HumanoidRootPart")
         if not (me and tr) or (tr.Position - me.Position).Magnitude < 15 then return end
         lastSoru = tick()
-        faceForceUntil = tick() + 0.5
-        task.wait(0.1)
+        faceForceUntil = tick() + 0.4
+        task.wait(0.05)
         press(CFG.SoruKey)
     end
 
@@ -1295,23 +1308,24 @@ do
         while MACRO.running and not skillTarget() do
             MACRO.status = "Waiting for a target..."
             if timeout and tick() - t0 > timeout then return false end
-            task.wait(0.2)
+            task.wait(0.1)
         end
         return MACRO.running
     end
 
-    -- performs one block (the delay to the next block is handled by macroLoop)
+    -- Godhuman camlock window: snaps the camera on BEFORE the skill fires, holds through the press,
+    -- and turns back off right after. Only applies to the one tool matched as "Godhuman" in CFG.
     local function runBlock(i)
         local b = MACRO.blocks[i]
         if not b or not b.on then return end
         local tool = findTool(WEAPONTIP[b.weapon])
         if not tool then MACRO.status = "Block "..i..": no "..b.weapon.." tool" return end
-        if S.MacroNeedTarget and not skillTarget() and not waitForTarget(3) then
+        if S.MacroNeedTarget and not skillTarget() and not waitForTarget(2) then
             if MACRO.running then MACRO.status = "Block "..i..": no target (skipped)" end
             return
         end
         equip(tool)
-        task.wait(0.12)
+        task.wait(0.06)
         local key = b.key
         if not skillReady(tool, key) then
             if b.backup ~= "NO BACKUP" and skillReady(tool, b.backup) then
@@ -1321,12 +1335,21 @@ do
                 return
             end
         end
-        MACRO.status = "Block "..i..": "..b.weapon.." "..key..(b.hold and " (hold)" or "")
+
+        local isGH = S.MacroGodhumanLock and key == "Z" and isGodhuman(tool)
+        if isGH then godhumanCamlock = true end
+
+        MACRO.status = "Block "..i..": "..b.weapon.." "..key..(b.hold and " (hold)" or "")..(isGH and " [camlock]" or "")
         aimPress(key, b.hold and b.holdTime or 0)
         for _=1, b.jumps do
             if not MACRO.running then break end
-            task.wait(0.12)
+            task.wait(0.08)
             press("Space")
+        end
+
+        if isGH then
+            task.wait(0.15) -- let the executed skill register before releasing camlock
+            godhumanCamlock = false
         end
     end
 
@@ -1334,11 +1357,11 @@ do
         while MACRO.running do
             if S.Fleeing or not alive(LP) then
                 MACRO.status = "Paused (safe mode / dead)"
-                task.wait(0.3)
+                task.wait(0.2)
             else
                 if S.MacroNeedTarget then
                     local timeout
-                    if not S.MacroLoop then timeout = 8 end
+                    if not S.MacroLoop then timeout = 6 end
                     if not waitForTarget(timeout) then
                         if MACRO.running then MACRO.status = "No target found - macro stopped" MACRO.running = false end
                         return
@@ -1350,25 +1373,24 @@ do
                     if not MACRO.running then break end
                     local b = MACRO.blocks[i]
                     local ok, err = pcall(runBlock, i)
-                    if not ok then MACRO.err = tostring(err) end
+                    if not ok then MACRO.err = tostring(err) godhumanCamlock = false end
                     if MACRO.running then runExtras(i) end
-                    -- delay before the next block
                     if MACRO.running and b and b.on and (i < n or S.MacroLoop) then
-                        local t0, d = tick(), b.delay or 0.2
-                        while MACRO.running and tick() - t0 < d do task.wait(0.03) end
+                        local t0, d = tick(), b.delay or 0.1
+                        while MACRO.running and tick() - t0 < d do task.wait(0.015) end
                     end
                 end
-                if not S.MacroLoop then -- run once: stop when all the moves have been performed
+                if not S.MacroLoop then
                     if MACRO.running then MACRO.status = "Finished - all moves performed" end
                     MACRO.running = false
                     return
                 end
-                task.wait(0.05)
+                task.wait(0.02)
             end
         end
     end
 
-    function stopMacro() MACRO.running = false MACRO.status = "Stopped" end
+    function stopMacro() MACRO.running = false MACRO.status = "Stopped" godhumanCamlock = false end
     function startMacro()
         if MACRO.running then return end
         MACRO.running, MACRO.err, MACRO.status = true, nil, "Starting..."
@@ -1376,13 +1398,14 @@ do
             local t0, d = tick(), S.MacroStartDelay
             while MACRO.running and tick() - t0 < d do
                 MACRO.status = "Starting in "..(math.floor((d - (tick()-t0))*10+0.5)/10).."s"
-                task.wait(0.05)
+                task.wait(0.03)
             end
             if MACRO.running then
                 local ok, err = pcall(macroLoop)
                 if not ok then MACRO.err = tostring(err) MACRO.status = "Error" end
             end
             MACRO.running = false
+            godhumanCamlock = false
         end)
     end
     function resetAll()
@@ -1407,7 +1430,6 @@ local main = Instance.new("Frame",gui)
 main.Size=UDim2.fromOffset(0,0) main.Position=UDim2.fromScale(0.5,0.5) main.AnchorPoint=Vector2.new(0.5,0.5)
 main.BackgroundColor3=Dark main.ClipsDescendants=true main.ZIndex=5 main.Active=true corner(main,14)
 
--- window dragging (any part registered with addDrag moves the window)
 local addDrag
 do
     local dragging, ds, sp = false
@@ -1430,7 +1452,7 @@ do
 end
 addDrag(main)
 
-do -- glowing border + gradient (warm gold pulse)
+do
     local ms = stroke(main,2)
     local grad = Instance.new("UIGradient",main)
     grad.Color=ColorSequence.new(Color3.fromRGB(42,28,6), Color3.fromRGB(10,6,2)) grad.Rotation=90
@@ -1442,7 +1464,6 @@ do -- glowing border + gradient (warm gold pulse)
     end)
 end
 
--- a soft shimmer sweep across the top bar for extra flair
 local function addShimmer(parent, h)
     local sh = Instance.new("Frame", parent)
     sh.Size=UDim2.new(0,70,1,0) sh.BackgroundColor3=Color3.new(1,1,1) sh.BackgroundTransparency=0.82
@@ -1461,7 +1482,6 @@ body.Name="Body" body.Position=UDim2.fromOffset(0,TOP) body.Size=UDim2.new(1,0,1
 body.BackgroundTransparency=1 body.ClipsDescendants=true body.ZIndex=5 body.Active=true
 addDrag(body)
 
--- floating sparkle particles (gold)
 for i=1,10 do
     local p=Instance.new("Frame",body) p.Size=UDim2.fromOffset(3,3) p.BackgroundColor3=Cyan p.BackgroundTransparency=0.5 p.BorderSizePixel=0 p.ZIndex=5 corner(p,2)
     task.spawn(function()
@@ -1486,7 +1506,7 @@ subT.Text="Shawarma PvP  •  idle" subT.Font=Enum.Font.Gotham subT.TextSize=10 
 subT.TextXAlignment=Enum.TextXAlignment.Left subT.ZIndex=11 subT.TextTruncate=Enum.TextTruncate.AtEnd
 addDrag(subT)
 
-do -- title
+do
     local title = Instance.new("TextLabel",topBar)
     title.Size=UDim2.new(1,-130,0,24) title.Position=UDim2.fromOffset(12,3) title.BackgroundTransparency=1
     title.Text="SHAWARMA PVP" title.Font=Enum.Font.GothamBlack title.TextSize=18 title.TextXAlignment=Enum.TextXAlignment.Left
@@ -1494,7 +1514,6 @@ do -- title
     addDrag(title)
     local tg = Instance.new("UIGradient",title) tg.Color=ColorSequence.new(Cyan,Accent1,Accent2,Cyan)
     task.spawn(function() while main.Parent do tg.Offset=Vector2.new(-1,0) tw(tg,2.2,{Offset=Vector2.new(1,0)},Enum.EasingStyle.Linear).Completed:Wait() end end)
-    -- gentle title bounce
     task.spawn(function()
         while main.Parent do
             tw(title,0.6,{Position=UDim2.fromOffset(12,1)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
@@ -1512,7 +1531,7 @@ local function topBtn(txt,xoff)
 end
 local closeB, miniB, skipB = topBtn("X",-34), topBtn("-",-64), topBtn(">>",-94)
 
-do -- bottom bar
+do
     local botBar = Instance.new("Frame",body)
     botBar.Size=UDim2.new(1,0,0,20) botBar.Position=UDim2.new(0,0,1,-20) botBar.BackgroundColor3=Color3.fromRGB(42,28,4) botBar.BorderSizePixel=0 botBar.ZIndex=6 botBar.Active=true
     addDrag(botBar)
@@ -1524,7 +1543,7 @@ end
 
 -- ---------- tabs ----------
 local pages, tabBtns = {}, {}
-local TABS = {"MAIN","EXTRA","FILTER","SAFE","AIM","MACRO","BUTTONS","TOOLS"}
+local TABS = {"MAIN","EXTRA","FILTER","SAFE","AIM","MACRO","KEYBINDS","BUTTONS","TOOLS"}
 local order = 0
 local function nextOrder() order+=1 return order end
 local function P(page) return type(page)=="string" and pages[page] or page end
@@ -1683,7 +1702,7 @@ local function inputRow(page, placeholder, btnText, cb)
     box.FocusLost:Connect(function(enter) if enter then submit() end end)
 end
 
-local LIVE = {}   -- labels updated by the live-text loop
+local LIVE = {}
 local function clearAim() aim.locked=false aim.target=nil aim.part=nil aim.sPos=nil end
 
 -- ---------- MAIN ----------
@@ -1862,7 +1881,7 @@ do
     local builder = subs.Builder
     local renderBuilder
 
-    local function newBlock() return {on=true, hold=false, weapon="Fruit", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.2} end
+    local function newBlock() return {on=true, hold=false, weapon="Fruit", key="Z", holdTime=0, jumps=0, backup="NO BACKUP", delay=0.1} end
 
     local function blockCard(parent, idx, b)
         local c = mcard(parent)
@@ -1898,7 +1917,7 @@ do
         end, 120)
 
         numBox(hRow, function() return b.holdTime end, function(n) b.holdTime = n end, 10)
-        numBox(dRow, function() return b.delay or 0.2 end, function(n) b.delay = n end, 30)
+        numBox(dRow, function() return b.delay or 0.1 end, function(n) b.delay = n end, 30)
         modeB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) b.hold = not b.hold rMode() hRow.Visible = b.hold end)
 
         local jl = mlabel(jRow, "", 12, Color3.new(1,1,1)) jl.Size=UDim2.fromOffset(70,26) jl.Position=UDim2.new(1,-100,0.5,-13) jl.TextXAlignment=Enum.TextXAlignment.Center
@@ -1970,7 +1989,6 @@ do
     end
     renderBuilder()
 
-    -- Run & Import
     LIVE.runBtn = actionRow(subs.Run, "START MACRO", function()
         if MACRO.running then stopMacro() else startMacro() end
     end)
@@ -1981,6 +1999,7 @@ do
     toggle(subs.Run, "Hide mouse cursor while macro runs", "HideCursor")
     toggle(subs.Run, "Pause Fast Attack while macro runs (no M1)", "PauseFastInMacro")
     toggle(subs.Run, "Skip skills on cooldown (turn OFF if skills never fire)", "MacroCD")
+    toggle(subs.Run, "Godhuman Z camlock (snaps camera only for that skill)", "MacroGodhumanLock")
     local codeRow = Instance.new("Frame", subs.Run) codeRow.Size=UDim2.new(1,0,0,92) codeRow.BackgroundColor3=Mid codeRow.LayoutOrder=nextOrder() codeRow.ZIndex=7
     corner(codeRow,9) stroke(codeRow,1,Color3.fromRGB(90,64,10))
     local codeBox = Instance.new("TextBox", codeRow) codeBox.Size=UDim2.new(1,-16,0,50) codeBox.Position=UDim2.fromOffset(8,6) codeBox.ZIndex=8
@@ -2001,7 +2020,7 @@ do
         sfx(CFG.ClickSound)
         local ok, data = pcall(function() return Http:JSONDecode(codeBox.Text) end)
         if ok and type(data) == "table" and type(data.b) == "table" and #data.b > 0 then
-            for _,b in ipairs(data.b) do b.delay = tonumber(b.delay) or 0.2 end
+            for _,b in ipairs(data.b) do b.delay = tonumber(b.delay) or 0.1 end
             MACRO.blocks = data.b
             if type(data.e) == "table" then
                 for k,e in pairs(MACRO.extras) do
@@ -2018,18 +2037,114 @@ do
         end
     end)
 
-    -- Help
-    local helpL = infoRow(subs.Help, 260)
+    local helpL = infoRow(subs.Help, 290)
     helpL.TextYAlignment = Enum.TextYAlignment.Top
     helpL.Text = "HOW THE MACRO WORKS\n\n"..
      "1. Tap the MACRO button (or START MACRO) and your chosen moves are performed automatically, top to bottom, ONCE. Then it stops by itself. Turn on 'Repeat macro' to loop.\n"..
-     "2. Each block has its own 'Delay Before Next Block' - the pause before the next block starts.\n"..
+     "2. Each block has its own 'Delay Before Next Block' - the pause before the next block starts. Defaults are faster now (0.1s).\n"..
      "3. TAP presses the skill, HOLD holds it for the seconds you set.\n"..
      "4. Backup Skill is used if the main skill is on cooldown.\n"..
      "5. Extra actions (Soru, V3, V4) run BEFORE block 1 or AFTER any block - use SETTINGS.\n"..
-     "6. If a target exists the moves aim at it; with no target they just fire where you face (turn on 'Only perform moves when there is a target' to change that).\n"..
-     "7. If skills never fire, turn OFF 'Skip skills on cooldown'."
+     "6. Godhuman Z camlock: when the macro is about to press Z on the tool matched as Godhuman, the camera snaps onto the target just before the skill, holds through the press, and releases right after. It does not affect Godhuman's other keys or other weapons.\n"..
+     "7. If a target exists the moves aim at it; with no target they just fire where you face.\n"..
+     "8. If skills never fire, turn OFF 'Skip skills on cooldown'."
     showSub("Builder")
+end
+
+-- ===================== KEYBINDS TAB (PC) =====================
+do
+    local BINDABLE = {
+        {id="AutoBounty", label="Auto Bounty", get=function() return S.AutoBounty end, set=function(v) setFlag("AutoBounty", v) end},
+        {id="FastAttack", label="Fast Attack", get=function() return S.FastAttack end, set=function(v) setFlag("FastAttack", v) end},
+        {id="Aimbot", label="Aimbot", get=function() return S.Aimbot end, set=function(v) setFlag("Aimbot", v) if not aimActive() then clearAim() end end},
+        {id="SilentAim", label="Silent Aim", get=function() return S.SilentAim end, set=function(v) setFlag("SilentAim", v) clearAim() end},
+        {id="Noclip", label="Noclip", get=function() return S.Noclip end, set=function(v) setFlag("Noclip", v) if not v and not S.Fleeing then restoreCollision() end end},
+        {id="WaterWalk", label="Walk on Water", get=function() return S.WaterWalk end, set=function(v) setFlag("WaterWalk", v) pcall(setWater, v) end},
+        {id="LavaWalk", label="Walk on Lava", get=function() return S.LavaWalk end, set=function(v) setFlag("LavaWalk", v) task.spawn(function() pcall(setLava, v) end) end},
+        {id="ESP", label="ESP", get=function() return S.ESP end, set=function(v) setFlag("ESP", v) end},
+        {id="SafeMode", label="Safe Mode", get=function() return S.SafeMode end, set=function(v) setFlag("SafeMode", v) end},
+        {id="CamFollow", label="Camera Follow", get=function() return S.CamFollow end, set=function(v) setFlag("CamFollow", v) if not v and not S.Aimbot and not S.SilentAim and not MACRO.running then clearAim() end end},
+        {id="Macro", label="Macro", get=function() return MACRO.running end, set=function(v) if v then startMacro() else stopMacro() end end},
+        {id="LockTarget", label="Lock Target", get=function() return aim.locked end, set=function() toggleLock() end},
+        {id="SkipTarget", label="Skip Target", get=nil, set=function() skipTarget() end},
+        {id="SwapTarget", label="Swap Target", get=nil, set=function() swapTarget() end},
+        {id="Reset", label="Reset All", get=nil, set=function() resetAll() end},
+        {id="Minimize", label="Minimize GUI", get=nil, set=nil}, -- handled specially (hooked to the minimize function below)
+    }
+    local KB = {} -- id -> KeyCode.Name or nil
+    local kbRows = {}
+    local capturing = nil
+
+    local function kbText(id)
+        local k = KB[id]
+        return k and ("[ "..k.." ]") or "[  set  ]"
+    end
+
+    local function applyKeybind(id, keyName)
+        local def
+        for _,d in ipairs(BINDABLE) do if d.id == id then def = d break end end
+        if not def then return end
+        if def.id == "Minimize" then return end -- handled where minimize is wired below
+        if def.get then
+            def.set(not def.get())
+        elseif def.set then
+            def.set()
+        end
+    end
+
+    UIS.InputBegan:Connect(function(input, processed)
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        local name = input.KeyCode.Name
+
+        if capturing then
+            if name == "Escape" then
+                capturing = nil
+            else
+                for id,otherKey in pairs(KB) do if otherKey == name and id ~= capturing then KB[id] = nil end end
+                KB[capturing] = name
+                for _,r in ipairs(kbRows) do if r.id == capturing then r.render() end end
+                capturing = nil
+            end
+            return
+        end
+
+        if UIS:GetFocusedTextBox() then return end
+        for id,keyName in pairs(KB) do
+            if keyName == name then applyKeybind(id) break end
+        end
+    end)
+
+    local function kbRow(page, def)
+        local row=Instance.new("Frame",P(page)) row.Size=UDim2.new(1,-8,0,34) row.BackgroundColor3=Mid row.LayoutOrder=nextOrder() row.ZIndex=7
+        corner(row,9) stroke(row,1,Color3.fromRGB(90,64,10))
+        local l=Instance.new("TextLabel",row) l.Size=UDim2.new(1,-100,1,0) l.Position=UDim2.fromOffset(10,0) l.BackgroundTransparency=1 l.Text=def.label l.ZIndex=8
+        l.Font=Enum.Font.GothamMedium l.TextSize=12 l.TextColor3=Color3.new(1,1,1) l.TextXAlignment=Enum.TextXAlignment.Left l.TextWrapped=true
+        local b=Instance.new("TextButton",row) b.Size=UDim2.fromOffset(86,26) b.Position=UDim2.new(1,-94,0.5,-13) b.ZIndex=8
+        b.BackgroundColor3=Dark b.TextColor3=Cyan b.Font=Enum.Font.GothamBold b.TextSize=12 b.AutoButtonColor=false corner(b,7) stroke(b,1,Cyan)
+        local function render()
+            if capturing == def.id then b.Text = "...press..." b.TextColor3 = Color3.fromRGB(255,80,90)
+            else b.Text = kbText(def.id) b.TextColor3 = Cyan end
+        end
+        render()
+        b.MouseButton1Click:Connect(function()
+            sfx(CFG.ClickSound)
+            capturing = def.id
+            render()
+        end)
+        table.insert(kbRows, {id=def.id, render=render})
+        return row
+    end
+
+    local kbInfo = infoRow("KEYBINDS", 50)
+    kbInfo.Text = "Click a key box then press any key on your keyboard to bind it (PC only). Press ESC while capturing to cancel. Toggling binds flip the setting on/off; action binds (Skip/Swap/Reset) fire once per press."
+
+    for _,def in ipairs(BINDABLE) do
+        if def.id ~= "Minimize" then kbRow("KEYBINDS", def) end
+    end
+    actionRow("KEYBINDS","Clear all keybinds",function() KB = {} for _,r in ipairs(kbRows) do r.render() end end)
+
+    -- expose for the minimize button wiring further down
+    _G.__ShawarmaKB = KB
 end
 
 -- ===================== BUTTONS TAB (mini on-screen buttons) =====================
@@ -2051,7 +2166,6 @@ do
     end
     for i,def in ipairs(MINI) do
         S["Mini_"..def.id] = false
-        -- a TextButton (Active) so taps on it never reach the game (no accidental M1 attack)
         local f = Instance.new("TextButton", gui) f.Size=UDim2.fromOffset(66, def.swap and 84 or 58) f.Position=miniDefaultPos(i)
         f.Text="" f.AutoButtonColor=false f.Active=true
         f.BackgroundColor3=Color3.fromRGB(28,18,2) f.BackgroundTransparency=0.08 f.ZIndex=15 f.Visible=false corner(f,12)
@@ -2072,7 +2186,7 @@ do
         miniFrames[def.id] = {frame=f, label=sl, stroke=fs, def=def, idx=i}
     end
 
-    task.spawn(function() -- keep mini buttons in sync (visibility, state text, size)
+    task.spawn(function()
         while gui.Parent do
             for _,us in ipairs(aim.scales) do us.Scale = S.MiniScale end
             for _,m in pairs(miniFrames) do
@@ -2101,6 +2215,7 @@ do
     local btnHelp = infoRow("BUTTONS", 74)
     btnHelp.Text = "Drag a button to move it (unless locked). Tap to use it. CAM = camera follows the target. LOCK = lock the aim target. SWAP = switch to another player. Size also changes the floating LOCK / SWAP buttons and the minimized shawarma bubble."
 end
+
 -- ---------- live text ----------
 task.spawn(function()
     while main.Parent do
@@ -2123,6 +2238,8 @@ task.spawn(function()
         local line
         if not aimActive() then
             line = "Aimbot is OFF"
+        elseif godhumanCamlock then
+            line = "Godhuman Z camlock active..."
         elseif aim.locked then
             line = "LOCKED: "..aim.name..(aim.isNpc and " (NPC)" or "")
         elseif aim.target then
@@ -2143,13 +2260,14 @@ task.spawn(function()
         LIVE.runBtn.Text = MACRO.running and "STOP MACRO" or "START MACRO"
         LIVE.runBtn.BackgroundColor3 = MACRO.running and Color3.fromRGB(130,30,50) or Color3.fromRGB(120,80,6)
         LIVE.macroInfo.Text = "Status: "..(MACRO.running and "RUNNING" or "stopped").."\n"..MACRO.status..(MACRO.err and ("\nError: "..MACRO.err) or "")
-        task.wait(0.25)
+        task.wait(0.2)
     end
 end)
 
 skipB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) skipTarget() end)
 
 -- ---------- minimize: the window turns into a small draggable shawarma-themed circle button ----------
+local setMinimize
 do
     local minimized, placed = false, false
 
@@ -2168,8 +2286,6 @@ do
         img.Image=CFG.BubbleImage img.ZIndex=31
         local ic = Instance.new("UICorner", img) ic.CornerRadius = UDim.new(0.5,0)
     else
-        -- built-in shawarma icon: a brown wrap wedge with a white sauce drip and green lettuce flecks,
-        -- spinning slowly like a rotisserie, since no real logo asset id was given
         local icon = Instance.new("Frame", bubble) icon.Size=UDim2.fromScale(1,1) icon.BackgroundTransparency=1 icon.ZIndex=31
 
         local wrap = Instance.new("Frame", icon) wrap.Size=UDim2.fromOffset(30,36) wrap.Position=UDim2.fromOffset(9,6)
@@ -2193,21 +2309,21 @@ do
                 tw(icon,6,{Rotation=360},Enum.EasingStyle.Linear).Completed:Wait()
             end
         end)
-        task.spawn(function() -- little bounce
+        task.spawn(function()
             while gui.Parent do
                 tw(wrap,0.5,{Position=UDim2.fromOffset(9,4)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
                 tw(wrap,0.5,{Position=UDim2.fromOffset(9,8)},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
             end
         end)
     end
-    task.spawn(function() -- glow pulse
+    task.spawn(function()
         while gui.Parent do
             tw(bs,1.0,{Color=Accent2},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
             tw(bs,1.0,{Color=Cyan},Enum.EasingStyle.Sine,Enum.EasingDirection.InOut).Completed:Wait()
         end
     end)
 
-    local function setMin(m)
+    function setMinimize(m)
         minimized = m
         if m then
             if not placed then
@@ -2228,8 +2344,19 @@ do
         end
     end
 
-    makeDraggable(bubble, function() sfx(CFG.ClickSound) setMin(false) end, nil, true)
-    miniB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) setMin(true) end)
+    makeDraggable(bubble, function() sfx(CFG.ClickSound) setMinimize(false) end, nil, true)
+    miniB.MouseButton1Click:Connect(function() sfx(CFG.ClickSound) setMinimize(true) end)
+
+    -- wire the "Minimize GUI" keybind option now that setMinimize exists
+    local isMin = false
+    UIS.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        local KB = _G.__ShawarmaKB
+        if KB and KB.Minimize == input.KeyCode.Name and not UIS:GetFocusedTextBox() then
+            isMin = not isMin
+            setMinimize(isMin)
+        end
+    end)
 end
 
 closeB.MouseButton1Click:Connect(function()
